@@ -116,7 +116,7 @@ p.lead{font-size:22px;color:var(--muted);line-height:1.45}
 /* answer block */
 .answers{max-height:0;overflow:hidden;transition:max-height .4s}
 .answers.show{max-height:400px}
-.answers pre{font-size:12.5px !important;line-height:1.45 !important}
+.answers pre{font-size:12.5px !important;line-height:1.32 !important;padding:10px 16px !important}
 
 /* AC chips */
 .acs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -191,19 +191,19 @@ table.cmp tr{opacity:0;transform:translateX(-10px);transition:all .4s}
     <p class="lead" style="max-width:640px">One healthcare feature, built live with an AI agent, the spec-driven way.</p>
     <div class="card" style="max-width:720px;font-size:22px;font-weight:700;margin-top:8px">"As a doctor, I want <span style="color:var(--amber);text-decoration:underline wavy rgba(251,191,36,.6);text-underline-offset:6px">abnormal</span> lab results flagged so I can review them first."</div>
   </div>
-  <div class="notes-src"><ul><li>Before this slide: <code>.\demo.ps1 vibe</code>, uvicorn running, /docs open, Copilot in Agent mode with cleared chats, VS Code zoom 150%.</li><li>Keep the cheat sheet (demo-kit/CHEATSHEET.md) next to you.</li></ul></div>
+  <div class="notes-src"><ul><li>Before this slide: <code>.\demo.ps1 vibe</code>, uvicorn running, /docs open, Claude Code panel with a new conversation (default permission mode), VS Code zoom 150%.</li><li>Keep the cheat sheet (demo-kit/CHEATSHEET.md) next to you.</li></ul></div>
 </section>
 
 <!-- 1 JOURNEY -->
 <section class="slide">
   <div class="kicker">The next 20 minutes</div>
-  <h2>Seven steps, four human checkpoints <span style="font-size:16px;color:var(--dim);font-weight:400">· click a step</span></h2>
+  <h2>Seven steps, four human checkpoints</h2>
   <div class="journey" id="journey"></div>
   <div class="jdetail">
     <div class="card"><h3 id="jWhat"></h3><p id="jSee"></p></div>
     <div class="card"><h3>Why it matters</h3><p id="jWhy"></p></div>
   </div>
-  <div class="legend"><span><i style="background:var(--amber);color:#3a2600">✋</i>You approve</span><span><i style="background:var(--blue);color:#06203f">💬</i>You predict</span><span style="margin-left:auto;color:var(--dim)">Tool: GitHub Copilot · Agent mode · repo <code>lab-flags</code></span></div>
+  <div class="legend"><span><i style="background:var(--amber);color:#3a2600">✋</i>A human approves</span><span><i style="background:var(--blue);color:#06203f">💬</i>You predict</span><span style="margin-left:auto;color:var(--dim)">Tool: Claude Code in VS Code (same prompts work in Copilot Agent mode) · repo <code>lab-flags</code></span></div>
   <div class="notes-src"><ul><li>30 seconds. Just show the shape of the journey; don't explain every step.</li><li>Presenter rule: any step 1 minute over → jump to its fallback.</li></ul></div>
 </section>
 
@@ -215,15 +215,15 @@ table.cmp tr{opacity:0;transform:translateX(-10px);transition:all .4s}
     <div class="col" style="flex:.8;display:flex;flex-direction:column;gap:12px">
       <div class="prompt"><div class="ph"><span class="tag">VIBE</span>prepared earlier · branch <code>vibe</code></div><pre>Add flagging of abnormal lab results to this API.</pre></div>
       <div class="look">No spec. No questions. No review.<br>Nobody ran the tests either: <b style="color:var(--coral)">1 existing test now fails.</b></div>
-      <div class="look" style="margin-top:auto">Next: switch to <code>main</code> and open <b>AGENTS.md</b>: the project rules from Part 1.</div>
+      <div class="look" style="margin-top:auto">Now the same story, done properly, starting from the project rules in <b>AGENTS.md</b>.</div>
     </div>
     <div class="col">
-      <div style="font-size:13px;color:var(--dim);margin-bottom:8px">Click each call as you run it in <code>/docs</code></div>
+      <div style="font-size:13px;color:var(--dim);margin-bottom:8px">Live in <code>/docs</code></div>
       <div class="calls">
-        <div class="call bad"><div class="req">GET /lab-results</div><div class="res"><span class="status500">500 Internal Server Error</span></div><div class="why">One sample with no value (R009) and the <b>whole list</b> is down.</div><div class="tap">click to reveal</div></div>
-        <div class="call bad"><div class="req">GET /lab-results/R003</div><div class="res">potassium 6.8 → <span class="flagbad">HIGH</span></div><div class="why">No "critical". Waits in the queue with mildly high results.</div><div class="tap">click to reveal</div></div>
-        <div class="call bad"><div class="req">GET /lab-results/R007</div><div class="res">glucose 180 <b>mg/dL</b> → <span class="flagbad">HIGH</span></div><div class="why">Compared with a <b>mmol/L</b> range. Right answer, wrong reason.</div><div class="tap">click to reveal</div></div>
-        <div class="call bad"><div class="req">GET /lab-results/R010</div><div class="res">child's haemoglobin → <span class="flagbad">LOW</span></div><div class="why">An <b>adult</b> range applied to an 8-year-old.</div><div class="tap">click to reveal</div></div>
+        <div class="call bad"><div class="req">GET /lab-results</div><div class="res"><span class="status500">500 Internal Server Error</span></div><div class="why">One sample with no value (R009) and the <b>whole list</b> is down.</div><div class="tap">?</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R003</div><div class="res">potassium 6.8 → <span class="flagbad">HIGH</span></div><div class="why">No "critical". Waits in the queue with mildly high results.</div><div class="tap">?</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R007</div><div class="res">glucose 180 <b>mg/dL</b> → <span class="flagbad">HIGH</span></div><div class="why">Compared with a <b>mmol/L</b> range. Right answer, wrong reason.</div><div class="tap">?</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R010</div><div class="res">child's haemoglobin → <span class="flagbad">LOW</span></div><div class="why">An <b>adult</b> range applied to an 8-year-old.</div><div class="tap">?</div></div>
       </div>
     </div>
   </div>
@@ -235,7 +235,7 @@ table.cmp tr{opacity:0;transform:translateX(-10px);transition:all .4s}
   <div class="kicker"><span class="num">1</span>Clarify</div>
   <h2>Make the agent <span class="grad">ask</span> before it builds</h2>
   <div class="aud"><span class="h">💬</span><div><b>Your turn (20 seconds):</b> in the chat, what should the agent ask us before building this?</div></div>
-  <div class="prompt" style="margin-top:12px"><div class="ph"><span class="tag">PROMPT 1</span>Copilot · Agent mode<button class="copy" data-copy="p1">Copy</button></div><pre id="p1">Read AGENTS.md and the code in app/. We need this feature:
+  <div class="prompt" style="margin-top:12px"><div class="ph"><span class="tag">PROMPT 1</span>Claude Code · or Copilot Agent mode<button class="copy" data-copy="p1">Copy</button></div><pre id="p1">Read AGENTS.md and the code in app/. We need this feature:
 "As a doctor, I want abnormal lab results flagged so I can review them first."
 <span class="k">Don't write any code or files yet.</span> List all the questions you need answered
 before writing a spec, numbered, most important first, at most 8.</pre></div>
@@ -251,7 +251,8 @@ before writing a spec, numbered, most important first, at most 8.</pre></div>
 6. Check order: no value → under 18 → unit mismatch → critical → low/high.
 7. Don't change stored results. Return flag and flag_reason alongside.
 8. Review list: GET /lab-results/flagged, critical first, newest first within each group.
-9. Out of scope: notifications, acknowledging flags, unit conversion, editing ranges.</pre></div></div>
+9. Out of scope: notifications, acknowledging flags, unit conversion, editing ranges.
+10. Sex-specific ranges are out of scope: use the single adult range for everyone.</pre></div></div>
   <div class="notes-src"><ul><li>If it missed something (units, children, boundaries): "It missed one. That's exactly why a human reviews."</li><li>Fallback: <code>.\demo.ps1 1</code> (spec already written).</li></ul></div>
 </section>
 
@@ -261,12 +262,13 @@ before writing a spec, numbered, most important first, at most 8.</pre></div>
   <h2>Turn the answers into a <span class="grad">checkable contract</span></h2>
   <div class="row" style="flex:1;min-height:0">
     <div class="col" style="display:flex;flex-direction:column;gap:12px">
-      <div class="prompt"><div class="ph"><span class="tag">PROMPT 2</span>Copilot · Agent mode<button class="copy" data-copy="p2">Copy</button></div><pre id="p2">Write the spec to specs/lab-result-flags/spec.md
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 2</span>Claude Code · or Copilot Agent mode<button class="copy" data-copy="p2">Copy</button></div><pre id="p2">Write the spec to specs/lab-result-flags/spec.md
 using specs/TEMPLATE.md and my answers.
 Number the acceptance criteria AC1, AC2… as
-Given/When/Then. Put anything we did not decide
-under "Open questions". <span class="k">Don't write code.</span></pre></div>
-      <div class="chk"><span class="h">✋</span><div><b>Checkpoint:</b> read it, <b>edit one line yourself</b>, then say "Approved". The spec is yours now, not the AI's.</div></div>
+Given/When/Then: one per decision, at most 8.
+Put anything we did not decide under
+"Open questions". <span class="k">Don't write code.</span></pre></div>
+      <div class="chk"><span class="h">✋</span><div><b>Checkpoint:</b> I review it, <b>edit one line myself</b>, and approve it. The spec is mine now, not the AI's.</div></div>
     </div>
     <div class="col">
       <div style="font-size:13px;color:var(--dim);margin-bottom:8px">What a good spec contains <code>specs/lab-result-flags/spec.md</code></div>
@@ -292,7 +294,7 @@ under "Open questions". <span class="k">Don't write code.</span></pre></div>
   <h2>Decide <span class="grad">how</span>, before any code</h2>
   <div class="row" style="flex:1;min-height:0">
     <div class="col" style="display:flex;flex-direction:column;gap:12px">
-      <div class="prompt"><div class="ph"><span class="tag">PROMPT 3</span>Copilot · Agent mode<button class="copy" data-copy="p3">Copy</button></div><pre id="p3">Read the approved spec and the code. Write
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 3</span>Claude Code · or Copilot Agent mode<button class="copy" data-copy="p3">Copy</button></div><pre id="p3">Read the approved spec and the code. Write
 specs/lab-result-flags/plan.md (files to change,
 approach, risks) and specs/lab-result-flags/tasks.md
 (small numbered tasks; for each task list the ACs
@@ -322,12 +324,12 @@ it covers and the test it needs). Follow AGENTS.md.
   <h2>Watch the agent loop: <span style="color:var(--coral)">red</span> → <span style="color:var(--green)">green</span></h2>
   <div class="row" style="flex:1;min-height:0">
     <div class="col" style="flex:.9;display:flex;flex-direction:column;gap:12px">
-      <div class="prompt"><div class="ph"><span class="tag">PROMPT 4</span>Copilot · Agent mode<button class="copy" data-copy="p4">Copy</button></div><pre id="p4">Implement tasks T1 and T2 only. For each task:
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 4</span>Claude Code · or Copilot Agent mode<button class="copy" data-copy="p4">Copy</button></div><pre id="p4">Implement tasks T1 and T2 only. For each task:
 first write the failing test and run pytest to
 show it fails, then implement it, then run pytest
 again. <span class="k">Stop after T2</span> and tell me which
 acceptance criteria are now covered.</pre></div>
-      <div class="chk"><span class="h">✋</span><div>Each time it asks to run <code>pytest</code>: <b>read the command aloud, then Allow.</b></div></div>
+      <div class="chk"><span class="h">✋</span><div><b>Checkpoint:</b> every <code>pytest</code> run needs my OK. I read the command, <b>then Allow.</b></div></div>
     </div>
     <div class="col" style="display:flex;flex-direction:column">
       <div class="tests" id="tests"></div>
@@ -344,9 +346,9 @@ acceptance criteria are now covered.</pre></div>
   <h2 style="margin-bottom:12px">All tests are green. <span class="grad">Are we done?</span></h2>
   <div class="row" style="flex:1;min-height:0">
     <div class="col" style="flex:.85;display:flex;flex-direction:column;gap:10px">
-      <div class="aud"><span class="h">📊</span><div><b>Poll:</b> how many of the 8 acceptance criteria are met? <span style="color:var(--dim);font-size:13px">(click to tally)</span></div></div>
+      <div class="aud"><span class="h">📊</span><div><b>Poll:</b> how many of the 8 acceptance criteria are met?</div></div>
       <div class="poll" id="poll"><button class="popt"><div class="bar"></div><span>8</span><small>0 votes</small></button><button class="popt"><div class="bar"></div><span>6</span><small>0 votes</small></button><button class="popt" data-ans="1"><div class="bar"></div><span>4</span><small>0 votes</small></button><button class="popt"><div class="bar"></div><span>2</span><small>0 votes</small></button></div>
-      <div class="prompt"><div class="ph"><span class="tag">PROMPT 5</span>Copilot · Agent mode<button class="copy" data-copy="p5">Copy</button></div><pre id="p5" style="font-size:13.5px">Check the current code against
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 5</span>Claude Code · or Copilot Agent mode<button class="copy" data-copy="p5">Copy</button></div><pre id="p5" style="font-size:13.5px">Check the current code against
 specs/lab-result-flags/spec.md, one acceptance
 criterion at a time. For each AC: is it
 implemented? Which test covers it? Answer as a
@@ -396,7 +398,7 @@ table. <span class="k">Don't change any code.</span></pre></div>
     <div class="card"><div class="n">🏛️</div><h3>Project rules steered the plan</h3><p>AGENTS.md said "never modify an original value", and the plan followed it without being told again.</p></div>
     <div class="card"><div class="n">🔍</div><h3>Green tests ≠ done</h3><p>17 tests passed, yet only 4 of 8 criteria were met, including a false critical alarm. The spec caught it.</p></div>
   </div>
-  <div class="look" style="font-size:17px">🧑‍💻 <b>You owned every checkpoint:</b> approved the spec, approved the plan, allowed each command, and decided what ships.</div>
+  <div class="look" style="font-size:17px">🧑‍💻 <b>A human owned every checkpoint:</b> approved the spec, approved the plan, allowed each command, and decided what ships.</div>
   <div class="notes-src"><ul><li>Bridge to Part 4: "The agent used tools: it read files and ran pytest. Let's talk about tools, MCP and keeping this safe."</li></ul></div>
 </section>
 
