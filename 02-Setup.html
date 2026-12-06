@@ -186,7 +186,7 @@ p.lead{font-size:22px;color:var(--muted);line-height:1.45}
     <button class="chk"><span class="box">✓</span><span class="ico">✅</span><span class="t"><b>Setup check</b><small>All green, screenshot posted in Teams</small></span><code>python verify_setup.py</code></button>
     <button class="chk opt" data-opt="1" style="grid-column:span 2"><span class="box">✓</span><span class="ico">✳️</span><span class="t"><b>Claude Code</b><small>A second agent, for comparison. Only if your organisation has approved it.</small></span><code>claude --version</code></button>
   </div>
-  <div class="notes-src"><ul><li>Ask for a show of hands, or 👍 reactions in Teams: who has all six green?</li><li>Claude Code is optional; everything in the demo works with Copilot alone.</li></ul></div>
+  <div class="notes-src"><ul><li>Ask for a show of hands, or 👍 reactions in Teams: who has all six green?</li><li>I demo with Claude Code in VS Code. Attendees can use Copilot Agent mode: the same prompts work in both.</li></ul></div>
 </section>
 
 <!-- 2 INSTALL -->
@@ -263,7 +263,7 @@ p.lead{font-size:22px;color:var(--muted);line-height:1.45}
 <!-- 6 STUCK -->
 <section class="slide">
   <div class="kicker">Stuck?</div>
-  <h2 style="margin-bottom:16px">Common fixes <span style="font-size:16px;color:var(--dim);font-weight:400">· click a problem</span></h2>
+  <h2 style="margin-bottom:16px">Common fixes</h2>
   <div class="acc" id="acc">
     <div class="ai"><button>"python" is not recognised (Windows)</button><div class="body">Re-run the Python installer and tick <b>Add python.exe to PATH</b>. Or try <code>py --version</code> instead.</div></div>
     <div class="ai"><button>"Activate.ps1 cannot be loaded… running scripts is disabled"</button><div class="body">Run <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> once, then activate again. If IT policy blocks it, use Command Prompt and <code>.venv\Scripts\activate.bat</code>.</div></div>
