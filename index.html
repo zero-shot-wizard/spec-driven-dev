@@ -67,7 +67,7 @@ a.part:hover{border-color:var(--teal);transform:translateY(-3px);box-shadow:0 14
   <span class="pill">AI Week · Technical track</span><span class="pill" style="background:rgba(45,212,191,.15);color:var(--teal)">60 minutes</span>
   <h1>Spec-driven development &amp;<br><span class="grad">agentic engineering</span></h1>
   <p class="lead">From vibe coding to agents that build what we actually asked for, with humans at every checkpoint. One healthcare feature, built live.</p>
-  <div class="meta"><span>📅 <b>Date:</b> to be confirmed</span><span>🧪 <b>Demo repo:</b> <code>lab-flags</code> (Python · FastAPI)</span><span>🤖 <b>Tool:</b> GitHub Copilot, Agent mode</span></div>
+  <div class="meta"><span>📅 <b>Date:</b> to be confirmed</span><span>🧪 <b>Demo repo:</b> <code>lab-flags</code> (Python · FastAPI)</span><span>🤖 <b>Demo tool:</b> Claude Code in VS Code (attendees: Copilot Agent mode or Claude Code)</span></div>
 
   <h2>The hour at a glance · click a part</h2>
   <div class="tl" id="tl"></div>
@@ -83,12 +83,13 @@ a.part:hover{border-color:var(--teal);transform:translateY(-3px);box-shadow:0 14
     </div>
     <div class="box links">
       <h3>📎 Presenter files</h3>
+      <a href="presenter.html" target="sdd-presenter" onclick="window.open('presenter.html','sdd-presenter','width=1180,height=780');return false;"><span class="ic">🎤</span><span>Presenter view<small>Notes, timers, fallback commands and what's next. Keep it on your screen; share only the slides</small></span></a>
       <a href="../SESSION-RUNBOOK.md"><span class="ic">🗺️</span><span>Session runbook<small>Flow, timings, demo steps and the full script</small></span></a>
       <a href="../demo-kit/CHEATSHEET.md"><span class="ic">📋</span><span>Demo cheat sheet<small>Prompts, answer block, jump commands (keep it open)</small></span></a>
       <a href="../handouts/02-Setup-Prework.md"><span class="ic">📨</span><span>Attendee pre-work guide<small>Send one week before the session</small></span></a>
     </div>
   </div>
-  <p class="foot2">Keys: <span class="key">1</span>–<span class="key">6</span> open a part · <span class="key">Enter</span> start from Part 1. Inside a deck, <span class="key">→</span> on the last slide continues to the next part, and the bar at the top-left jumps between parts.</p>
+  <p class="foot2">Keys: <span class="key">1</span>–<span class="key">6</span> open a part · <span class="key">Enter</span> start from Part 1. Inside a deck: <span class="key">P</span> opens the presenter view, <span class="key">→</span> on the last slide continues to the next part, and hovering the top-left corner shows a bar to jump between parts.</p>
 </div>
 
 <script>
@@ -129,11 +130,12 @@ PARTS.forEach(p=>{const el=document.createElement(p.file?'a':'div');el.className
 /* checklist (remembered in this browser) */
 const ITEMS=[
  'Run <code>.\\demo.ps1 vibe</code>, start <code>uvicorn app.main:app --reload</code>, open <code>/docs</code>',
- 'Copilot in <b>Agent</b> mode, all chats cleared, VS Code zoom 150%',
+ 'Claude Code panel open with a <b>new conversation</b>, default permission mode, VS Code zoom 150%',
  'Cheat sheet open on a second screen; prompts ready to paste',
  'Teams poll ready for demo step 5 (8 · 6 · 4 · 2)',
  'Backup video of a clean run ready to play',
- 'Slides open on this page; press <b>F</b> for fullscreen inside a deck'
+ 'Presenter view open on your screen (press <b>P</b> in a deck), session clock started; share <b>only</b> the slides window',
+ 'PyCharm closed; VS Code open on the <code>lab-flags</code> folder only'
 ];
 const chk=document.getElementById('check'),KEY='sdd-checklist';let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){}
 ITEMS.forEach((txt,i)=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=!!saved[i];
