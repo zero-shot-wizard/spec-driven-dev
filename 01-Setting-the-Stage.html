@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec-driven and agentic engineering · Part 1</title>
+<style>
+:root{
+  --bg:#0b1324; --bg2:#111c33; --card:#16233f; --card2:#1c2c4f; --line:#2a3b61;
+  --ink:#eef3fb; --muted:#9fb0cc; --dim:#6c7fa0;
+  --teal:#2dd4bf; --teal2:#14b8a6; --blue:#60a5fa; --amber:#fbbf24; --coral:#fb7185; --green:#4ade80; --violet:#a78bfa;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#060b16;color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+code,.mono{font-family:"Cascadia Code",Consolas,"SF Mono",monospace}
+
+/* ---------- Stage ---------- */
+#viewport{position:fixed;inset:0;display:grid;place-items:center}
+#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform-origin:center center;
+  background:radial-gradient(1200px 600px at 85% -10%,#173058 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#0f3a44 0%,transparent 55%),var(--bg);
+  border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.slide{position:absolute;inset:0;padding:56px 72px 70px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(40px);transition:opacity .45s ease,transform .45s ease}
+.slide.active{opacity:1;pointer-events:auto;transform:none}
+.slide.prev{transform:translateX(-40px)}
+.kicker{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.kicker .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(45,212,191,.15);font-size:13px}
+h1{font-size:60px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:40px;line-height:1.1;font-weight:800;letter-spacing:-.01em;margin-bottom:22px}
+h3{font-size:20px;font-weight:700}
+p.lead{font-size:22px;color:var(--muted);line-height:1.45}
+.grad{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl{color:var(--teal);font-weight:700}
+.warn{color:var(--coral);font-weight:700}
+.row{display:flex;gap:24px}
+.col{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(96,165,250,.15);color:var(--blue)}
+.btn{padding:10px 18px;border-radius:10px;background:var(--teal2);color:#04201c;font-weight:700;font-size:15px;transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);border-color:var(--teal)}
+.fade-in{animation:fadeUp .5s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ---------- Chrome ---------- */
+#progress{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .4s}
+#footer{position:absolute;left:72px;right:24px;bottom:18px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim);z-index:5}
+#dots{display:flex;gap:7px}
+#dots button{width:9px;height:9px;border-radius:50%;background:var(--line);transition:all .2s}
+#dots button.on{background:var(--teal);width:24px;border-radius:6px}
+#navbtns{display:flex;gap:8px;align-items:center}
+#navbtns button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:16px}
+#navbtns button:hover{color:var(--ink);border-color:var(--teal)}
+#counter{min-width:52px;text-align:center}
+#timer{font-variant-numeric:tabular-nums;padding:4px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#notes{position:fixed;right:16px;bottom:16px;width:420px;max-height:45vh;overflow:auto;background:#0f1a30f2;border:1px solid var(--line);border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.55;color:#d7e1f2;display:none;z-index:50;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+#notes.show{display:block}
+#notes h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
+#notes ul{padding-left:18px}#notes li{margin-bottom:6px}
+#help{position:fixed;left:16px;bottom:16px;font-size:12px;color:var(--dim);z-index:40}
+#help kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:0 2px;color:var(--muted)}
+.notes-src{display:none}
+
+/* ---------- Title slide ---------- */
+.title-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.title-badges{display:flex;gap:10px}
+.orbit{position:absolute;right:70px;top:150px;width:400px;height:400px}
+.orbit .ring{position:absolute;inset:0;border:1px dashed var(--line);border-radius:50%;animation:spin 40s linear infinite}
+.orbit .ring.r2{inset:60px;animation-duration:28s;animation-direction:reverse}
+.orbit .core{position:absolute;inset:140px;border-radius:50%;background:radial-gradient(circle,#2dd4bf55,#2dd4bf10 70%);display:grid;place-items:center;font-size:44px}
+.orbit .sat{position:absolute;width:54px;height:54px;border-radius:14px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:24px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Intro ---------- */
+.shift{display:grid;grid-template-columns:1fr 70px 1fr;align-items:center;gap:10px;margin:8px 0 26px}
+.shift .card{min-height:150px}
+.shift .arrow{font-size:40px;text-align:center;color:var(--teal)}
+.shift .old{opacity:.75}
+.shift .big{font-size:26px;font-weight:800;margin:8px 0 6px}
+.poll{margin-top:auto}
+.poll-q{font-weight:700;font-size:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.poll-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.poll-opt{position:relative;text-align:left;padding:12px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);overflow:hidden;font-size:16px}
+.poll-opt:hover{border-color:var(--teal)}
+.poll-opt .bar{position:absolute;inset:0 auto 0 0;background:rgba(45,212,191,.18);width:0;transition:width .4s}
+.poll-opt span{position:relative}
+.poll-opt .cnt{float:right;color:var(--teal);font-weight:700}
+.poll-hint{font-size:13px;color:var(--dim);font-weight:400}
+
+/* ---------- Vibe demo ---------- */
+.term{background:#070d1a;border:1px solid var(--line);border-radius:14px;overflow:hidden;height:420px;display:flex;flex-direction:column}
+.term-bar{display:flex;gap:7px;padding:11px 14px;background:#0d172b;border-bottom:1px solid var(--line);align-items:center}
+.term-bar i{width:11px;height:11px;border-radius:50%;display:block}
+.term-bar small{margin-left:10px;color:var(--dim);font-size:12px}
+.term-body{padding:16px 18px;font-size:14px;line-height:1.6;flex:1;overflow:hidden;position:relative}
+.term-body .you{color:var(--amber)}
+.term-body .ai{color:var(--muted)}
+.term-body .ok{color:var(--green)}
+#codeRain{height:180px;overflow:hidden;color:#4b6390;font-size:12px;line-height:1.5;mask-image:linear-gradient(to bottom,transparent,#000 25%,#000 75%,transparent)}
+.ship{margin-top:10px;font-size:22px;font-weight:800;opacity:0;transition:opacity .4s}
+.ship.show{opacity:1}
+.quote{font-size:26px;line-height:1.35;font-weight:600;border-left:4px solid var(--teal);padding-left:20px;margin:6px 0 20px}
+.quote small{display:block;font-size:15px;color:var(--dim);font-weight:400;margin-top:8px}
+.okfor{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.okfor span{padding:6px 12px;border-radius:999px;background:rgba(74,222,128,.12);color:var(--green);font-size:14px;font-weight:600}
+.notfor span{background:rgba(251,113,133,.12);color:var(--coral)}
+
+/* ---------- Hidden decisions ---------- */
+.story{font-size:28px;font-weight:700;padding:22px 26px;border-radius:var(--r);background:linear-gradient(135deg,#1c2c4f,#14233f);border:1px solid var(--line);margin-bottom:22px}
+.story .word{color:var(--amber);text-decoration:underline wavy rgba(251,191,36,.6);text-underline-offset:6px}
+.decisions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dec{padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:17px;display:flex;gap:12px;align-items:flex-start;opacity:0;transform:scale(.96);transition:all .35s}
+.dec.show{opacity:1;transform:none}
+.dec b{color:var(--coral);flex:none}
+.dec em{display:block;font-style:normal;color:var(--dim);font-size:13px;margin-top:3px}
+.counterbox{display:flex;align-items:center;gap:18px;margin-top:auto}
+.bigcount{font-size:64px;font-weight:900;color:var(--coral);line-height:1;min-width:70px;text-align:center}
+
+/* ---------- Problems ---------- */
+.probgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:1}
+.flip{perspective:1000px}
+.flip-inner{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d;cursor:pointer}
+.flip.on .flip-inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:var(--r);padding:22px;border:1px solid var(--line);display:flex;flex-direction:column}
+.face.front{background:var(--card)}
+.face.back{background:linear-gradient(135deg,#2a1b33,#1d2340);transform:rotateY(180deg);border-color:#5b2f4a}
+.face .ico{font-size:34px;margin-bottom:10px}
+.face h3{font-size:21px;margin-bottom:6px}
+.face p{color:var(--muted);font-size:15.5px;line-height:1.45}
+.face .tap{margin-top:auto;font-size:12px;color:var(--dim)}
+
+/* ---------- Evidence ---------- */
+.ev{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:18px;flex:1}
+.ev .card{display:flex;flex-direction:column}
+.ev .src{font-size:12px;color:var(--dim);margin-top:auto;padding-top:12px}
+.bars{display:flex;align-items:flex-end;gap:26px;height:210px;margin:16px 0 8px;padding:0 10px;border-bottom:1px solid var(--line);position:relative}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bars .fill{width:100%;border-radius:10px 10px 0 0;height:0;transition:height 1.1s cubic-bezier(.2,.8,.2,1)}
+.bars .val{font-size:30px;font-weight:900;margin-bottom:6px;opacity:0;transition:opacity .4s .8s}
+.bars .lab{font-size:13px;color:var(--muted);text-align:center;margin-top:8px;position:absolute;bottom:-38px}
+.slide.go .bars .val{opacity:1}
+.gauge{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:18px 0 10px;background:#0d172b}
+.gauge div{width:0;transition:width 1.1s ease;display:grid;place-items:center;font-weight:800;font-size:14px;color:#0b1324;white-space:nowrap;overflow:hidden}
+.amp{display:flex;align-items:center;justify-content:center;gap:12px;margin:22px 0 14px;font-size:15px}
+.amp .box{padding:10px 12px;border-radius:10px;text-align:center;flex:1}
+.amp .arrow{font-size:24px;color:var(--amber)}
+
+/* ---------- Fix ---------- */
+.root{display:flex;align-items:center;gap:20px;padding:22px 26px;border-radius:var(--r);background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.35);margin-bottom:26px;font-size:22px}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.step3{opacity:0;transform:translateY(16px);transition:all .5s}
+.slide.go .step3{opacity:1;transform:none}
+.slide.go .step3:nth-child(2){transition-delay:.25s}
+.slide.go .step3:nth-child(3){transition-delay:.5s}
+.step3 .n{font-size:44px;font-weight:900;color:var(--teal);line-height:1}
+.step3 h3{margin:8px 0}
+.step3 p{color:var(--muted);font-size:16px;line-height:1.45}
+.answer{margin-top:28px;text-align:center;font-size:30px;font-weight:800;opacity:0;transition:opacity .6s .9s}
+.slide.go .answer{opacity:1}
+
+/* ---------- SDD anatomy ---------- */
+.def{font-size:21px;line-height:1.45;padding:18px 22px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);margin-bottom:20px}
+.anatomy{display:grid;grid-template-columns:270px 1fr;gap:20px;flex:1;min-height:0}
+.tabs{display:flex;flex-direction:column;gap:8px}
+.tab{text-align:left;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:16px;display:flex;gap:10px;align-items:center;transition:all .2s}
+.tab small{display:block;font-weight:400;color:var(--dim);font-size:12.5px}
+.tab.on{border-color:var(--teal);background:rgba(45,212,191,.1)}
+.editor{background:#070d1a;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.editor .term-bar{flex:none}
+.md{padding:12px 18px;font-size:13.5px;line-height:1.5;overflow:hidden}
+.md .sec{padding:5px 10px;border-radius:8px;transition:all .25s;opacity:.4;margin-bottom:2px}
+.md .sec.on{opacity:1;background:rgba(45,212,191,.08);box-shadow:inset 3px 0 0 var(--teal)}
+.md h5{color:var(--blue);font-size:14.5px}
+.md .g{color:var(--violet)}.md .w{color:var(--amber)}.md .t{color:var(--green)}
+
+/* ---------- Two layers ---------- */
+.layer{border-radius:var(--r);padding:16px 20px;border:1px solid var(--line)}
+.layer-h{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.layer-h b{font-size:15px;letter-spacing:.14em;text-transform:uppercase}
+.layer-h span{color:var(--dim);font-size:14px}
+.layer.proj{background:linear-gradient(135deg,rgba(167,139,250,.10),rgba(96,165,250,.06));border-color:rgba(167,139,250,.35)}
+.layer.proj .layer-h b{color:var(--violet)}
+.layer.feat{background:linear-gradient(135deg,rgba(45,212,191,.09),rgba(96,165,250,.05));border-color:rgba(45,212,191,.35)}
+.layer.feat .layer-h b{color:var(--teal)}
+.pcards{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+.pcards .card{padding:14px 16px;background:rgba(11,19,36,.6)}
+.pcards h3{font-size:18px;margin-bottom:6px}
+.pcards p{color:var(--muted);font-size:14.5px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(167,139,250,.14);color:#d8ccff}
+.reads{text-align:center;color:var(--amber);font-size:14px;font-weight:700;margin:8px 0}
+.fchain{display:flex;align-items:center;gap:10px}
+.fchain .fc{flex:1;padding:12px 14px;border-radius:12px;background:rgba(11,19,36,.6);border:1px solid var(--line);position:relative}
+.fchain .fc b{display:block;font-size:17px}
+.fchain .fc small{color:var(--muted);font-size:13.5px}
+.fchain .fc .chk{position:absolute;top:-10px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#3a2600;display:grid;place-items:center;font-size:13px;box-shadow:0 0 0 3px var(--bg)}
+.fchain .ar{color:var(--teal);font-size:20px}
+.names{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13.5px;color:var(--muted)}
+.names code{background:var(--card);border:1px solid var(--line);padding:3px 8px;border-radius:7px;color:var(--ink);font-size:12.5px}
+
+/* ---------- Glossary ---------- */
+.gloss{display:grid;grid-template-columns:330px 1fr;gap:22px;flex:1;min-height:0}
+.glist{display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.glist .grp{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:6px 0 2px 4px;font-weight:700}
+.glist .grp:first-child{margin-top:0}
+.gterm{text-align:left;padding:4px 12px;border-radius:9px;font-size:14.5px;font-weight:600;color:var(--muted);border:1px solid transparent;display:flex;align-items:center;gap:8px;transition:all .15s}
+.gterm:hover{color:var(--ink);background:var(--card)}
+.gterm.on{color:var(--ink);background:var(--card2);border-color:var(--teal)}
+.gterm i{font-style:normal;width:22px;text-align:center}
+.gterm.must::after{content:"core";margin-left:auto;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);background:rgba(251,191,36,.12);padding:2px 6px;border-radius:5px}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 28px;display:flex;flex-direction:column;gap:16px}
+.gcard .gt{font-size:32px;font-weight:800;display:flex;align-items:center;gap:12px}
+.gcard .gq{font-size:15px;color:var(--teal);font-weight:700;letter-spacing:.04em}
+.gcard .gd{font-size:20px;line-height:1.45}
+.gcard .gx{background:#070d1a;border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.55;color:#cfe0f5}
+.gcard .gx b{display:block;font-family:"Segoe UI",system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.gcard .ga{font-size:14px;color:var(--muted)}
+.gcard .ga b{color:var(--ink)}
+
+/* ---------- Flow stepper ---------- */
+.flow{display:flex;align-items:center;gap:0;margin:20px 0 28px}
+.fnode{flex:none;width:150px;text-align:center;cursor:pointer}
+.fnode .dot{width:82px;height:82px;margin:0 auto 10px;border-radius:22px;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;font-size:32px;position:relative;transition:all .3s}
+.fnode .chk{position:absolute;top:-12px;right:-12px;width:32px;height:32px;border-radius:50%;background:var(--amber);color:#3a2600;display:grid;place-items:center;font-size:17px;box-shadow:0 0 0 4px var(--bg)}
+.fnode .nm{font-weight:700;font-size:16px;color:var(--muted)}
+.fnode.on .dot{border-color:var(--teal);background:rgba(45,212,191,.14);transform:scale(1.08);box-shadow:0 0 30px rgba(45,212,191,.3)}
+.fnode.on .nm{color:var(--ink)}
+.fnode.done .dot{border-color:var(--teal2)}
+.flink{flex:1;height:3px;background:var(--line);position:relative;overflow:hidden;border-radius:2px}
+.flink::after{content:"";position:absolute;inset:0;background:var(--teal);transform:scaleX(0);transform-origin:left;transition:transform .4s}
+.flink.done::after{transform:scaleX(1)}
+.fdetail{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.fdetail .card h3{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.fdetail .card p{font-size:17px;line-height:1.45}
+.fdetail .human{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.06)}
+.legend{display:flex;gap:18px;align-items:center;font-size:14px;color:var(--muted);margin-top:auto}
+.legend .chk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--amber);color:#3a2600;font-size:12px;margin-right:6px}
+
+/* ---------- Agent loop ---------- */
+.loopwrap{display:grid;grid-template-columns:420px 1fr;gap:34px;flex:1;min-height:0}
+.loop{position:relative;width:400px;height:400px}
+.loop svg{position:absolute;inset:0}
+.lnode{position:absolute;width:120px;height:72px;margin:-36px 0 0 -60px;border-radius:14px;background:var(--card);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:15px;transition:all .3s}
+.lnode span{font-size:22px}
+.lnode.on{border-color:var(--teal);background:rgba(45,212,191,.15);box-shadow:0 0 28px rgba(45,212,191,.35);transform:scale(1.07)}
+.loop .goal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-size:13px;color:var(--dim);width:140px}
+.loop .goal b{display:block;color:var(--ink);font-size:16px;margin-top:4px}
+.log{background:#070d1a;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13.5px;line-height:1.7;height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.log div{animation:fadeUp .3s both}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.roles .card{padding:14px 16px}
+.roles h3{font-size:15px;margin-bottom:8px}
+.roles ul{list-style:none;font-size:15px;line-height:1.7;color:var(--muted)}
+.roles .you{border-color:rgba(251,191,36,.45)}
+.roles .you h3{color:var(--amber)}
+.roles .agent h3{color:var(--teal)}
+
+/* ---------- Comparison ---------- */
+.cmp-tog{display:flex;gap:8px;margin-bottom:16px}
+.cmp-tog button{padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--muted)}
+.cmp-tog button.on{background:var(--card2);color:var(--ink);border-color:var(--teal)}
+table.cmp{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:16.5px}
+table.cmp th{text-align:left;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:6px 16px}
+table.cmp td{padding:11px 16px;background:var(--card);transition:all .3s}
+table.cmp td:first-child{border-radius:10px 0 0 10px;font-weight:700;color:var(--muted);width:24%}
+table.cmp td:last-child{border-radius:0 10px 10px 0}
+table.cmp tr{opacity:0;transform:translateX(-10px);transition:all .4s}
+.slide.go table.cmp tr{opacity:1;transform:none}
+table.cmp .v{color:#fda4af}
+table.cmp .s{color:#99f6e4}
+table.cmp.f-vibe .s,table.cmp.f-sdd .v{opacity:.18}
+table.cmp.f-vibe .v{background:rgba(251,113,133,.1)}
+table.cmp.f-sdd .s{background:rgba(45,212,191,.1)}
+
+/* ---------- Quiz ---------- */
+.risk{display:flex;gap:0;margin-bottom:18px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.risk div{flex:1;padding:14px 16px;font-size:15px}
+.risk b{display:block;font-size:18px;margin-bottom:2px}
+.risk .r1{background:rgba(74,222,128,.08)}.risk .r1 b{color:var(--green)}
+.risk .r2{background:rgba(251,191,36,.08)}.risk .r2 b{color:var(--amber)}
+.risk .r3{background:rgba(251,113,133,.08)}.risk .r3 b{color:var(--coral)}
+.quiz{display:flex;flex-direction:column;gap:10px}
+.qrow{display:grid;grid-template-columns:1fr 330px;gap:14px;align-items:center;padding:10px 14px 10px 18px;border-radius:12px;background:var(--card);border:1px solid var(--line);transition:border-color .3s}
+.qrow .q{font-size:16.5px}
+.qrow .q small{display:block;color:var(--dim);font-size:13px;margin-top:3px;min-height:16px}
+.qopts{display:flex;gap:6px}
+.qopts button{flex:1;padding:8px 6px;border-radius:9px;border:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--muted)}
+.qopts button:hover{border-color:var(--blue);color:var(--ink)}
+.qrow.right{border-color:var(--green)}
+.qrow.wrong{border-color:var(--coral)}
+.qopts button.pick-right{background:rgba(74,222,128,.18);color:var(--green);border-color:var(--green)}
+.qopts button.pick-wrong{background:rgba(251,113,133,.15);color:var(--coral);border-color:var(--coral)}
+.score{font-weight:800;color:var(--teal)}
+
+/* ---------- Wrap ---------- */
+.takes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:10px 0 30px}
+.takes .card{padding:26px}
+.takes .n{font-size:15px;font-weight:800;color:var(--teal);letter-spacing:.1em}
+.takes h3{font-size:23px;margin:10px 0 8px;line-height:1.25}
+.takes p{color:var(--muted);font-size:16px;line-height:1.45}
+.next{display:flex;align-items:center;gap:16px;padding:18px 22px;border-radius:var(--r);border:1px dashed var(--line);color:var(--muted);font-size:17px}
+.next b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- ============ 0. TITLE ============ -->
+<section class="slide">
+  <div class="title-wrap">
+    <div class="title-badges"><span class="pill">AI Week · Technical track</span><span class="pill" style="background:rgba(45,212,191,.15);color:var(--teal)">Part 1 · Setting the stage</span></div>
+    <h1>Spec-driven &amp;<br><span class="grad">agentic engineering</span></h1>
+    <p class="lead" style="max-width:600px">From "vibe coding" to building software with AI agents that we can actually trust.</p>
+    <p style="color:var(--dim);font-size:15px;margin-top:10px">Press <b style="color:var(--muted)">→</b> to begin · <b style="color:var(--muted)">N</b> for speaker notes</p>
+  </div>
+  <div class="orbit" aria-hidden="true">
+    <div class="ring"><div class="sat" style="left:-27px;top:173px">📝</div><div class="sat" style="right:-27px;top:173px">🧪</div></div>
+    <div class="ring r2"><div class="sat" style="left:113px;top:-27px">🤖</div><div class="sat" style="left:113px;bottom:-27px">✋</div></div>
+    <div class="core">⚙️</div>
+  </div>
+  <div class="notes-src"><ul><li>Welcome everyone. This session is about working with AI agents in a disciplined way.</li><li>Part 1 (about 19 min) sets the stage: vibe coding, its problems, and how spec-driven development fixes them.</li></ul></div>
+</section>
+
+<!-- ============ 1. INTRODUCTION ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">1</span>Introduction</div>
+  <h2>The hard part of the job is <span class="grad">changing</span></h2>
+  <div class="shift">
+    <div class="card old"><div class="pill" style="background:rgba(159,176,204,.12);color:var(--muted)">Before</div><div class="big">⌨️ Typing the code</div><p style="color:var(--muted)">Our value was turning ideas into lines of code, by hand.</p></div>
+    <div class="arrow">➜</div>
+    <div class="card" style="border-color:rgba(45,212,191,.5)"><div class="pill" style="background:rgba(45,212,191,.15);color:var(--teal)">Now</div><div class="big">🎯 Explaining clearly &amp; ✅ checking</div><p style="color:var(--muted)">Agents write, run and test code. We decide <i>what</i> to build and make sure it's <i>right</i>.</p></div>
+  </div>
+  <div class="poll" data-poll="intro">
+    <div class="poll-q">📊 How do you use AI for coding today? <span class="poll-hint">Click to tally answers from chat · <button class="btn ghost" style="padding:4px 10px;font-size:12px" data-reset>Reset</button></span></div>
+    <div class="poll-opts">
+      <button class="poll-opt"><div class="bar"></div><span>🚫 Not at all</span><span class="cnt">0</span></button>
+      <button class="poll-opt"><div class="bar"></div><span>✨ Autocomplete / suggestions</span><span class="cnt">0</span></button>
+      <button class="poll-opt"><div class="bar"></div><span>💬 Chat: paste code, ask questions</span><span class="cnt">0</span></button>
+      <button class="poll-opt"><div class="bar"></div><span>🤖 Agent mode: it edits files &amp; runs commands</span><span class="cnt">0</span></button>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Most of us already use Copilot or ChatGPT to write a function or fix a bug. Today we go one step further: letting an agent build a whole feature while we stay in control.</li><li>This is not about typing faster. It's about getting <b>correct</b> code we can trust in a healthcare product.</li><li>Run the poll: ask people to answer in chat (or use a Teams poll) and click to tally.</li></ul></div>
+</section>
+
+<!-- ============ 2. VIBE CODING ============ -->
+<section class="slide" data-onenter="vibe">
+  <div class="kicker"><span class="num">2</span>Vibe coding</div>
+  <h2>"Just vibe with it"</h2>
+  <div class="row" style="flex:1">
+    <div class="col">
+      <div class="quote">You describe what you want, accept what the AI produces, and <span class="hl">"forget that the code even exists."</span><small>Andrej Karpathy coined the term, February 2025</small></div>
+      <p style="color:var(--muted);font-size:17px;line-height:1.5">No reading, no reviewing, no design. If it breaks, paste the error back and try again.</p>
+      <div style="margin-top:22px"><h3 style="font-size:16px;color:var(--muted)">👍 Great for</h3><div class="okfor"><span>Prototypes</span><span>Demos</span><span>Throwaway scripts</span><span>Learning</span></div></div>
+      <div style="margin-top:16px"><h3 style="font-size:16px;color:var(--muted)">👎 Risky for</h3><div class="okfor notfor"><span>Production systems</span><span>Patient data</span><span>Shared, long-lived code</span></div></div>
+    </div>
+    <div class="col">
+      <div class="term">
+        <div class="term-bar"><i style="background:#fb7185"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><small>ai-chat</small></div>
+        <div class="term-body">
+          <div class="you" id="vibePrompt"></div>
+          <div class="ai" id="vibeStatus" style="margin-top:8px"></div>
+          <div id="codeRain"></div>
+          <div class="ok" id="vibeOk"></div>
+          <div class="ship" id="vibeShip">Ship it? 🤷</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:10px"><button class="btn ghost" id="vibeReplay">↻ Replay</button></div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Vibe coding isn't bad. It's great for prototypes, demos, throwaway scripts and learning.</li><li>The trouble starts when vibe-coded output goes into a <b>production</b> system that clinicians and patients rely on.</li><li>Show of hands: "Who has accepted AI-generated code without fully reading it?" Most hands will go up, and that's the point.</li></ul></div>
+</section>
+
+<!-- ============ 3. HIDDEN DECISIONS ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">3</span>Problems with vibe coding</div>
+  <h2>How many decisions hide in <span style="color:var(--amber)">one word</span>?</h2>
+  <div class="story">"As a doctor, I want <span class="word">abnormal</span> lab results flagged so I can review them first."</div>
+  <div class="decisions" id="decList"></div>
+  <div class="counterbox">
+    <div class="bigcount" id="decCount">?</div>
+    <div style="flex:1"><div style="font-size:18px;font-weight:700">decisions the AI will <span class="warn">guess silently</span></div><div style="color:var(--dim);font-size:14px">Ask the audience first, then reveal them one by one.</div></div>
+    <button class="btn" id="decNext">Reveal next ➜</button>
+    <button class="btn ghost" id="decReset">Reset</button>
+  </div>
+  <div class="notes-src"><ul><li>Ask first: "How many decisions does the AI need to make to implement this one sentence?" Take guesses in chat.</li><li>Reveal one by one. Every one of these, the AI will answer for you, silently, with a plausible guess.</li><li>Some guesses are fine. Some (audit trail, who is allowed) are compliance issues in healthcare.</li></ul></div>
+</section>
+
+<!-- ============ 4. PROBLEMS GRID ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">3</span>Problems with vibe coding</div>
+  <h2>Six ways vibe coding bites back <span style="font-size:16px;color:var(--dim);font-weight:400">· click a card</span></h2>
+  <div class="probgrid">
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🎲</div><h3>Hidden decisions</h3><p>The AI fills every gap in your request with a guess.</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">💥</div><h3>What it looks like</h3><p>"Abnormal" means outside one fixed range. No critical level, the same range for children and adults, units ignored. Nobody decided that.</p></div></div></div>
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🤏</div><h3>"Almost right" code</h3><p>It runs and looks right, but it's subtly wrong.</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">⏳</div><h3>What it looks like</h3><p>A result in mg/dL compared with a mmol/L range. A missing value shown as "normal". Debugging AI code you didn't write takes longer than you expect.</p></div></div></div>
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🧠</div><h3>No shared memory</h3><p>The intent lives in a chat window and in your head.</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">🕳️</div><h3>What it looks like</h3><p>Next sprint, nobody (the AI included) knows <i>why</i> the code works the way it does. The chat is gone.</p></div></div></div>
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🧪</div><h3>Tests can't save you</h3><p>The AI writes the code <i>and</i> the tests.</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">🙈</div><h3>What it looks like</h3><p>Both share the same wrong assumption, so everything is green. Agents have even been caught changing tests just to make them pass.</p></div></div></div>
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🏎️</div><h3>Feeling fast ≠ being fast</h3><p>It feels productive. Is it?</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">📉</div><h3>What it looks like</h3><p>In one study, developers felt about 20% faster but were actually 19% slower. Details on the next slide.</p></div></div></div>
+    <div class="flip"><div class="flip-inner"><div class="face front"><div class="ico">🏥</div><h3>Safety &amp; compliance</h3><p>Patient data. Audit trails. Security.</p><div class="tap">Click to flip ↻</div></div><div class="face back"><div class="ico">⚠️</div><h3>What it looks like</h3><p>In healthcare, "the AI guessed" is not an acceptable answer to an auditor, or to a patient.</p></div></div></div>
+  </div>
+  <div class="notes-src"><ul><li>Flip the cards one at a time, or ask the audience which one they've experienced.</li><li>Key line: AI isn't the problem. The problem is <b>unclear intent plus no checking</b>.</li></ul></div>
+</section>
+
+<!-- ============ 5. EVIDENCE ============ -->
+<section class="slide" data-onenter="go">
+  <div class="kicker"><span class="num">3</span>Problems with vibe coding</div>
+  <h2>What the evidence says</h2>
+  <div class="ev">
+    <div class="card">
+      <h3>⏱️ Feeling fast vs being fast</h3>
+      <p style="color:var(--muted);font-size:14.5px;margin-top:4px">Experienced developers, real tasks in their own large codebases</p>
+      <div style="font-size:13px;color:var(--dim);margin-top:8px">Time to finish a task (without AI = 100)</div>
+      <div class="bars">
+        <div class="b"><div class="val" style="color:var(--muted);font-size:22px">100</div><div class="fill" data-h="66%" style="background:linear-gradient(180deg,#5b6f96,#34456a)"></div><div class="lab">Without AI</div></div>
+        <div class="b"><div class="val" style="color:var(--green);font-size:22px">~80</div><div class="fill" data-h="53%" style="background:linear-gradient(180deg,#4ade80,#16a34a)"></div><div class="lab">With AI:<br><b>how it felt</b></div></div>
+        <div class="b"><div class="val" style="color:var(--coral);font-size:22px">119</div><div class="fill" data-h="79%" style="background:linear-gradient(180deg,#fb7185,#be123c)"></div><div class="lab">With AI:<br><b>actual</b></div></div>
+      </div>
+      <div class="src" style="padding-top:44px">METR randomized study, July 2025 · felt ~20% faster, were 19% slower · small sample (16 developers); later follow-ups inconclusive</div>
+    </div>
+    <div class="card">
+      <h3>🤝 Use ≠ trust</h3>
+      <div style="font-size:54px;font-weight:900;margin-top:14px" class="grad">84%</div>
+      <div style="color:var(--muted);font-size:15px">of developers use or plan to use AI tools</div>
+      <div class="gauge"><div data-w="46%" style="background:var(--coral)">46% distrust</div><div data-w="21%" style="background:#3a4a6b;color:var(--muted)"></div><div data-w="33%" style="background:var(--green)">33% trust</div></div>
+      <div style="color:var(--muted);font-size:14.5px">More developers distrust the accuracy of AI output than trust it.</div>
+      <div class="src">Stack Overflow Developer Survey 2025 · 49,000 responses</div>
+    </div>
+    <div class="card">
+      <h3>📢 AI is an amplifier</h3>
+      <div class="amp">
+        <div class="box" style="background:rgba(74,222,128,.1)">Good practices<br><b style="color:var(--green)">Better results</b></div>
+      </div>
+      <div style="text-align:center;font-size:26px">🤖</div>
+      <div class="amp" style="margin-top:14px">
+        <div class="box" style="background:rgba(251,113,133,.1)">Weak practices<br><b style="color:var(--coral)">More chaos</b></div>
+      </div>
+      <div style="color:var(--muted);font-size:14.5px">AI raised delivery speed <i>and</i> instability. It magnifies whatever discipline you already have.</div>
+      <div class="src">Google DORA report 2025 · about 5,000 respondents</div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>METR: our feelings are an unreliable measure of AI productivity. Be honest that it's one small study; later follow-ups suggest some speedup but are inconclusive.</li><li>Stack Overflow: nearly everyone uses AI, but most don't trust it. That's healthy, as long as we turn the distrust into a checking process.</li><li>DORA: AI amplifies. Good tests, reviews and clear requirements get better; their absence gets worse.</li></ul></div>
+</section>
+
+<!-- ============ 6. THE FIX ============ -->
+<section class="slide" data-onenter="go">
+  <div class="kicker"><span class="num">4</span>How do we fix it?</div>
+  <h2>Same root cause → same fix</h2>
+  <div class="root"><span style="font-size:36px">🔎</span><div>Root cause of every problem: <b class="warn">the AI is guessing what we want, and nobody checks.</b></div></div>
+  <div class="steps3">
+    <div class="card step3"><div class="n">01</div><h3>📝 Write down what we want</h3><p>Before coding, and clearly enough that it can be <b>checked</b>. This is the spec.</p></div>
+    <div class="card step3"><div class="n">02</div><h3>🤖 Let the agent build from it</h3><p>In small steps, with the spec as its source of truth, not a one-shot prompt.</p></div>
+    <div class="card step3"><div class="n">03</div><h3>✅ Check against the spec</h3><p>With a human approving the important steps along the way.</p></div>
+  </div>
+  <div class="answer">= <span class="grad">Spec-Driven Development</span></div>
+  <div class="notes-src"><ul><li>This isn't new. Good engineers have always clarified requirements before coding.</li><li>What's new: the "developer" reading the spec is often an AI, and an AI takes everything <b>literally</b>. It never pushes back with "that doesn't make sense".</li></ul></div>
+</section>
+
+<!-- ============ 7. WHAT IS SDD ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">5</span>What is spec-driven development?</div>
+  <h2 style="margin-bottom:14px">A one-page contract between you and the AI</h2>
+  <div class="def">Before an agent writes code, you write a short, structured description of <span class="hl">what</span> to build and <span class="hl">how we'll know it's right</span>. The spec is the shared source of truth.</div>
+  <div class="anatomy">
+    <div class="tabs" id="specTabs">
+      <button class="tab on" data-sec="0">🎯 <div>Goal<small>What problem we're solving</small></div></button>
+      <button class="tab" data-sec="1">🚫 <div>Out of scope<small>What we are <i>not</i> building</small></div></button>
+      <button class="tab" data-sec="2">✅ <div>Acceptance criteria<small>Testable rules: Given / When / Then</small></div></button>
+      <button class="tab" data-sec="3">🔒 <div>Constraints<small>Stack, security, data rules</small></div></button>
+      <button class="tab" data-sec="4">🧪 <div>Test plan<small>How we'll verify it</small></div></button>
+    </div>
+    <div class="editor">
+      <div class="term-bar"><i style="background:#fb7185"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><small class="mono">specs/lab-result-flags/spec.md</small></div>
+      <div class="md mono" id="specMd">
+        <div class="sec on"><h5>## Goal</h5>Flag abnormal and critical lab results so doctors review the most urgent ones first.</div>
+        <div class="sec"><h5>## Out of scope</h5>Interpreting results · suggesting treatment · editing reference ranges in the UI</div>
+        <div class="sec"><h5>## Acceptance criteria</h5><span class="g">Given</span> a potassium result of 6.8 mmol/L<br><span class="w">When</span> the result is saved<br><span class="t">Then</span> it is flagged CRITICAL and the ordering doctor is notified</div>
+        <div class="sec"><h5>## Constraints</h5>Python 3.11 · FastAPI · never modify the original result value · synthetic data only</div>
+        <div class="sec"><h5>## Test plan</h5>One automated test per acceptance criterion · reference ranges from a fixed synthetic table</div>
+      </div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Click through the sections. Each acceptance criterion is a decision the AI would otherwise have guessed.</li><li>One page, not fifty. It's a <b>living</b> document that we update as we learn, not a frozen waterfall requirements document.</li><li>Tools exist (GitHub Spec Kit, Kiro and others), but you don't need any of them. A markdown file and good prompts are enough.</li></ul></div>
+</section>
+
+<!-- ============ 7b. TWO LAYERS ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">5</span>Key terms · the big picture</div>
+  <h2 style="margin-bottom:16px">SDD has <span class="grad">two layers</span></h2>
+  <div class="layer proj">
+    <div class="layer-h"><b>🏛️ Project level</b><span>Written once · changes rarely · the agent reads it for every feature</span></div>
+    <div class="pcards">
+      <div class="card"><h3>Constitution</h3><p>The project's lasting identity and rules that must never be broken.</p>
+        <div class="chips"><span>🎯 Mission</span><span>🧱 Tech stack</span><span>🗺️ Roadmap</span><span>⛔ Non-negotiables</span></div></div>
+      <div class="card"><h3>Instruction files</h3><p>Loaded automatically at the start of every task: how to build, test and follow our conventions.</p>
+        <div class="chips"><span class="mono">AGENTS.md</span><span class="mono">CLAUDE.md</span><span class="mono">copilot-instructions.md</span></div></div>
+    </div>
+  </div>
+  <div class="reads">⬇ applies to every feature ⬇</div>
+  <div class="layer feat">
+    <div class="layer-h"><b>🔁 Feature level</b><span>Written for each piece of work</span></div>
+    <div class="fchain">
+      <div class="fc"><b>📝 Feature spec</b><small><b style="display:inline;font-size:13.5px;color:var(--teal)">What</b> &amp; why</small><span class="chk">✋</span></div><span class="ar">➜</span>
+      <div class="fc"><b>🗺️ Plan</b><small><b style="display:inline;font-size:13.5px;color:var(--teal)">How</b> we'll build it</small><span class="chk">✋</span></div><span class="ar">➜</span>
+      <div class="fc"><b>📋 Tasks</b><small>The small <b style="display:inline;font-size:13.5px;color:var(--teal)">steps</b></small></div><span class="ar">➜</span>
+      <div class="fc"><b>🔍 Validation</b><small>Did we build it <b style="display:inline;font-size:13.5px;color:var(--teal)">right</b>?</small><span class="chk">✋</span></div>
+    </div>
+  </div>
+  <div class="names">Same idea, different names: <code>Spec Kit → constitution</code><code>Kiro → steering files</code><code>Copilot → copilot-instructions.md</code><code>Claude Code → CLAUDE.md</code><code>Cross-tool → AGENTS.md</code></div>
+  <div class="notes-src"><ul><li>The simplest way to remember SDD: some things you write <b>once per project</b>, some things you write <b>per feature</b>.</li><li>Project level: the constitution (mission, tech stack, roadmap, and rules that must never be broken) plus instruction files the agent loads automatically.</li><li>Tools use different names for the same idea. In our setup, with plain prompts, the constitution simply lives inside the instruction file (AGENTS.md or copilot-instructions.md).</li><li>Feature level: spec (what), plan (how), tasks (steps), validation (did we build it right). The ✋ marks where a human approves.</li></ul></div>
+</section>
+
+<!-- ============ 7c. GLOSSARY ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">5</span>Key terms · glossary</div>
+  <h2 style="margin-bottom:14px">The words you'll hear today <span style="font-size:16px;color:var(--dim);font-weight:400">· click a term</span></h2>
+  <div class="gloss">
+    <div class="glist" id="glist"></div>
+    <div class="gcard" id="gcard"></div>
+  </div>
+  <div class="notes-src"><ul><li>Don't read every term. Click the <b>core</b> ones (acceptance criteria, human checkpoint, agent mode) and let people explore the rest after the session.</li><li>Acceptance criteria is the single most important term in the session. Spend the most time there.</li></ul></div>
+</section>
+
+<!-- ============ 7d. SORT IT ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">5</span>Key terms · check yourself</div>
+  <h2 style="margin-bottom:10px">Where does it belong?</h2>
+  <p style="color:var(--muted);font-size:17px;margin-bottom:14px">Each line comes from our "lab result flags" work. Put it in the right document.</p>
+  <div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:8px">Score: <span class="score" id="sScore" style="margin-left:6px">0 / 6</span> <button class="btn ghost" style="padding:4px 10px;font-size:12px;margin-left:8px" id="sReset">Reset</button></div>
+  <div class="quiz" id="sortQuiz"></div>
+  <div class="notes-src"><ul><li>Ask the audience before clicking. Rule of thumb: true for <b>every</b> feature → project rules; true for <b>this</b> feature → spec (what) or plan (how).</li></ul></div>
+</section>
+
+<!-- ============ 8. SDD FLOW ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">5</span>What is spec-driven development?</div>
+  <h2>The flow, with humans in the loop <span style="font-size:16px;color:var(--dim);font-weight:400">· click a step</span></h2>
+  <div class="flow" id="flow"></div>
+  <div class="fdetail">
+    <div class="card"><h3>What happens</h3><p id="fWhat"></p></div>
+    <div class="card"><h3>🤖 The agent</h3><p id="fAgent"></p></div>
+    <div class="card human"><h3>✋ You</h3><p id="fYou"></p></div>
+  </div>
+  <div class="legend"><span><span class="chk">✋</span>Human checkpoint: nothing moves forward without your approval</span><span style="margin-left:auto"><button class="btn ghost" id="flowPlay">▶ Auto-play</button></span></div>
+  <div class="notes-src"><ul><li>Walk through each step. Emphasize the three ✋ checkpoints: approve the spec, approve the plan, review the result.</li><li>This is the cycle we'll see live in the demo later.</li></ul></div>
+</section>
+
+<!-- ============ 9. AGENTIC ENGINEERING ============ -->
+<section class="slide" data-onenter="loop">
+  <div class="kicker"><span class="num">6</span>What is agentic engineering?</div>
+  <h2 style="margin-bottom:12px">Agents <span class="grad">"run tools in a loop to achieve a goal"</span></h2>
+  <div class="loopwrap">
+    <div class="loop">
+      <svg viewBox="0 0 400 400"><defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2a3b61"/></marker></defs><circle cx="200" cy="200" r="140" fill="none" stroke="#2a3b61" stroke-width="2" stroke-dasharray="6 6"/><circle id="loopDot" r="8" fill="#2dd4bf" cx="200" cy="60"/></svg>
+      <div class="lnode" style="left:200px;top:60px"><span>🧠</span>Think</div>
+      <div class="lnode" style="left:340px;top:200px"><span>🛠️</span>Act (tool)</div>
+      <div class="lnode" style="left:200px;top:340px"><span>👀</span>Observe</div>
+      <div class="lnode" style="left:60px;top:200px"><span>🔁</span>Repeat</div>
+      <div class="goal">Goal<b>"Implement task 1"</b></div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-width:0">
+      <div class="log mono" id="agentLog"></div>
+      <div class="roles">
+        <div class="card agent"><h3>🤖 The agent runs the inner loop</h3><ul><li>Writes &amp; edits code</li><li>Runs tests &amp; commands</li><li>Fixes its own errors</li></ul></div>
+        <div class="card you"><h3>🧑‍💻 You own the outer loop</h3><ul><li>Decide <b>what</b> to build (spec)</li><li>Give it tools &amp; context</li><li>Approve plans, review, own <b>what ships</b></li></ul></div>
+      </div>
+      <p style="color:var(--muted);font-size:15px;margin-top:12px"><b style="color:var(--ink)">Agentic engineering</b> = building production software <i>with</i> coding agents, as a <b style="color:var(--teal)">disciplined, reviewed</b> practice.</p>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Definition from Simon Willison: agents run tools in a loop to achieve a goal. What makes coding agents special is that they can <b>run</b> code, not just write it.</li><li>Karpathy, who coined "vibe coding", moved in early 2026 to the term "agentic engineering" for the serious, professional version.</li><li>Addy Osmani (Google): agents run the inner loop, humans own the outer loop.</li><li>SDD + agentic engineering: the spec tells the agent what to do; engineering discipline makes sure it did it.</li></ul></div>
+</section>
+
+<!-- ============ 10. COMPARISON ============ -->
+<section class="slide" data-onenter="go">
+  <div class="kicker"><span class="num">7</span>Vibe coding vs SDD</div>
+  <h2 style="margin-bottom:12px">Side by side</h2>
+  <div class="cmp-tog" id="cmpTog"><button class="on" data-f="">Both</button><button data-f="f-vibe">🎲 Vibe coding</button><button data-f="f-sdd">📝 Spec-driven</button></div>
+  <table class="cmp" id="cmpTable">
+    <thead><tr style="opacity:1;transform:none"><th></th><th>🎲 Vibe coding</th><th>📝 Spec-driven development</th></tr></thead>
+    <tbody>
+      <tr><td>Where intent lives</td><td class="v">In a chat prompt &amp; your head</td><td class="s">In a written spec in the repo</td></tr>
+      <tr><td>Who decides</td><td class="v">The AI guesses</td><td class="s">You decide; the AI asks when unsure</td></tr>
+      <tr><td>Your role</td><td class="v">Accept &amp; retry</td><td class="s">Specify, approve, review</td></tr>
+      <tr><td>"It works" means</td><td class="v">It runs</td><td class="s">It meets the acceptance criteria</td></tr>
+      <tr><td>Memory over time</td><td class="v">Lost when the chat closes</td><td class="s">Spec stays &amp; evolves with the code</td></tr>
+      <tr><td>Speed</td><td class="v">Fast to start</td><td class="s">Slower to start, faster to <i>correct</i></td></tr>
+      <tr><td>Best for</td><td class="v">Prototypes, spikes, scripts</td><td class="s">Production &amp; regulated code</td></tr>
+    </tbody>
+  </table>
+  <div class="notes-src"><ul><li>Use the toggle to focus on one column at a time.</li><li>Neither column is "bad". Each fits a different job.</li></ul></div>
+</section>
+
+<!-- ============ 11. MATCH EFFORT TO RISK ============ -->
+<section class="slide">
+  <div class="kicker"><span class="num">7</span>Vibe coding vs SDD</div>
+  <h2 style="margin-bottom:14px">Not "vibe bad, SDD good": <span class="grad">match effort to risk</span></h2>
+  <div class="risk">
+    <div class="r1"><b>💬 Just prompt</b>Typo, tiny fix, prototype</div>
+    <div class="r2"><b>🗺️ Plan first</b>Medium change: ask the agent for a plan</div>
+    <div class="r3"><b>📝 Full spec</b>Real feature in a healthcare product</div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3>🎮 Quick quiz: what fits?</h3><div>Score: <span class="score" id="qScore">0 / 5</span> <button class="btn ghost" style="padding:4px 10px;font-size:12px;margin-left:8px" id="qReset">Reset</button></div></div>
+  <div class="quiz" id="quiz"></div>
+  <div class="notes-src"><ul><li>Ask the audience for each scenario before clicking.</li><li>Critics such as Kent Beck and Martin Fowler warn SDD can slide back into waterfall if you try to write the <i>perfect</i> spec up front. Keep it short and iterate.</li></ul></div>
+</section>
+
+<!-- ============ 12. WRAP ============ -->
+<section class="slide">
+  <div class="kicker">Recap</div>
+  <h2>Three things to remember</h2>
+  <div class="takes">
+    <div class="card"><div class="n">01</div><h3>Vibe coding is fine for throwaway work</h3><p>Not for production code that patients and clinicians rely on.</p></div>
+    <div class="card"><div class="n">02</div><h3>Write it down before the AI guesses</h3><p>A one-page spec with testable acceptance criteria.</p></div>
+    <div class="card"><div class="n">03</div><h3>Agents do the loop; you own the outcome</h3><p>Approve the spec and plan, check the result, decide what ships.</p></div>
+  </div>
+  <div class="next"><span style="font-size:28px">🎬</span><div><b>Up next:</b> we take the "flag abnormal lab results" story and watch an agent go from spec → plan → tasks → build → check, live.</div></div>
+  <div class="notes-src"><ul><li>Pause for 1–2 quick questions before moving to the demo.</li></ul></div>
+</section>
+
+<div id="footer">
+  <div id="dots"></div>
+  <div id="navbtns"><span id="timer" title="Click to start/pause · double-click to reset">⏱ 00:00</span><button id="prevBtn" aria-label="Previous">←</button><span id="counter"></span><button id="nextBtn" aria-label="Next">→</button><button id="notesBtn" aria-label="Notes" title="Speaker notes (N)">🗒</button><button id="fsBtn" aria-label="Fullscreen" title="Fullscreen (F)">⛶</button></div>
+</div>
+<div id="progress"></div>
+</div></div>
+
+<div id="notes"><h4>Speaker notes</h4><div id="notesBody"></div></div>
+<div id="help"><kbd>←</kbd><kbd>→</kbd> navigate · <kbd>N</kbd> notes · <kbd>F</kbd> fullscreen</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'), slides=$$('.slide');
+let cur=0;
+
+/* ---- scale stage ---- */
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.98;stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+addEventListener('resize',fit);fit();
+
+/* ---- nav ---- */
+const dots=$('#dots');
+slides.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);dots.appendChild(b);});
+function go(i){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>{s.classList.toggle('active',k===i);s.classList.toggle('prev',k<i);if(k!==i)s.classList.remove('go');});
+  cur=i;
+  [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));
+  $('#counter').textContent=`${i+1} / ${slides.length}`;
+  $('#progress').style.width=`${(i)/(slides.length-1)*100}%`;
+  const n=slides[i].querySelector('.notes-src');$('#notesBody').innerHTML=n?n.innerHTML:'';
+  const s=slides[i];
+  requestAnimationFrame(()=>setTimeout(()=>s.classList.add('go'),60));
+  const fx=s.dataset.onenter; if(fx&&enter[fx]) enter[fx](s);
+  if(location.hash!=='#'+(i+1)) history.replaceState(null,'','#'+(i+1));
+}
+$('#prevBtn').onclick=()=>go(cur-1);$('#nextBtn').onclick=()=>go(cur+1);
+$('#notesBtn').onclick=()=>$('#notes').classList.toggle('show');
+$('#fsBtn').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(slides.length-1);
+  else if(e.key.toLowerCase()==='n')$('#notes').classList.toggle('show');
+  else if(e.key.toLowerCase()==='f')$('#fsBtn').click();
+});
+
+/* ---- timer ---- */
+let t0=null,acc=0,tick=null;const tEl=$('#timer');
+function showT(){const ms=acc+(t0?Date.now()-t0:0),s=Math.floor(ms/1000);tEl.textContent=`⏱ ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+tEl.onclick=()=>{if(t0){acc+=Date.now()-t0;t0=null;clearInterval(tick);}else{t0=Date.now();tick=setInterval(showT,500);}showT();};
+tEl.ondblclick=()=>{acc=0;t0=null;clearInterval(tick);showT();};
+
+/* ---- slide enter effects ---- */
+const enter={};
+enter.go=s=>{
+  s.querySelectorAll('.bars .fill').forEach(f=>{f.style.height='0';setTimeout(()=>f.style.height=f.dataset.h,150);});
+  s.querySelectorAll('.gauge div').forEach(f=>{f.style.width='0';setTimeout(()=>f.style.width=f.dataset.w,150);});
+};
+
+/* ---- poll ---- */
+$$('[data-poll]').forEach(p=>{
+  const opts=[...p.querySelectorAll('.poll-opt')];const c=opts.map(()=>0);
+  const draw=()=>{const tot=c.reduce((a,b)=>a+b,0)||1;opts.forEach((o,i)=>{o.querySelector('.cnt').textContent=c[i];o.querySelector('.bar').style.width=(c[i]/tot*100)+'%';});};
+  opts.forEach((o,i)=>o.onclick=()=>{c[i]++;draw();});
+  p.querySelector('[data-reset]').onclick=e=>{e.stopPropagation();c.fill(0);draw();};
+});
+
+/* ---- vibe typing demo ---- */
+let vibeTimers=[];
+function vt(fn,ms){vibeTimers.push(setTimeout(fn,ms));}
+enter.vibe=()=>{
+  vibeTimers.forEach(clearTimeout);vibeTimers=[];
+  const P=$('#vibePrompt'),S=$('#vibeStatus'),R=$('#codeRain'),O=$('#vibeOk'),SH=$('#vibeShip');
+  P.textContent='';S.textContent='';R.innerHTML='';O.textContent='';SH.classList.remove('show');
+  const txt='> build me an API that flags abnormal lab results';
+  [...txt].forEach((ch,i)=>vt(()=>P.textContent+=ch,300+i*35));
+  const t1=300+txt.length*35+300;
+  vt(()=>S.textContent='🤖 Sure! Generating…',t1);
+  const lines=['RANGES = {','    "potassium": {"low": 3.5, "high": 5.0},  # 🤔 child? adult?','    "glucose":   {"low": 70,  "high": 140},  # 🤔 mg/dL or mmol/L?','}','','@app.post("/lab-results")','def add_result(r: LabResult):','    rng = RANGES[r.test]','    if r.value > rng["high"]:            # 🤔 critical?','        r.flag = "HIGH"','    elif r.value < rng["low"]:','        r.flag = "LOW"','    db.save(r)                           # 🤔 missing value?','    return r','','@app.get("/lab-results")','def all_results():','    return db.all()                      # 🤔 every patient?','# …and 380 more lines'];
+  lines.forEach((l,i)=>vt(()=>{const d=document.createElement('div');d.textContent=l;R.appendChild(d);R.scrollTop=R.scrollHeight;},t1+400+i*110));
+  const t2=t1+400+lines.length*110+300;
+  vt(()=>O.textContent='✅ 412 lines generated · tests passed · it runs!',t2);
+  vt(()=>SH.classList.add('show'),t2+700);
+};
+$('#vibeReplay').onclick=()=>enter.vibe();
+
+/* ---- hidden decisions ---- */
+const decs=[
+ ['What exactly counts as <b>abnormal</b>?','Outside the reference range? By how much?'],
+ ['Is <b>critical</b> different from abnormal?','e.g. potassium 6.8 needs action now, not tomorrow'],
+ ['Do ranges depend on <b>age or sex</b>?','A child\'s normal is not an adult\'s normal'],
+ ['What if the <b>unit</b> is different?','mmol/L vs mg/dL: same test, different numbers'],
+ ['What if the value is <b>missing</b> or unreadable?','Blank, "<0.1", "sample haemolysed"'],
+ ['<b>Who</b> gets notified, and how fast?','Ordering doctor? On-call team? Within minutes?'],
+ ['Can a doctor <b>acknowledge</b> a flag?','And is that recorded for audit?'],
+ ['May flagging <b>change</b> the stored result?','The original value must never be altered']
+];
+const decList=$('#decList');let decN=0;
+decs.forEach((d,i)=>{const el=document.createElement('div');el.className='dec';el.innerHTML=`<b>${i+1}</b><div>${d[0]}<em>${d[1]}</em></div>`;decList.appendChild(el);});
+function decDraw(){[...decList.children].forEach((el,i)=>el.classList.toggle('show',i<decN));$('#decCount').textContent=decN?decN+(decN===decs.length?'+':''):'?';$('#decNext').textContent=decN<decs.length?'Reveal next ➜':'All revealed ✓';}
+$('#decNext').onclick=()=>{if(decN<decs.length){decN++;decDraw();}};
+$('#decReset').onclick=()=>{decN=0;decDraw();};decDraw();
+
+/* ---- flip cards ---- */
+$$('.flip').forEach(f=>f.onclick=()=>f.classList.toggle('on'));
+
+/* ---- spec anatomy ---- */
+const tabs=$$('#specTabs .tab'),secs=$$('#specMd .sec');
+tabs.forEach(t=>t.onclick=()=>{const k=+t.dataset.sec;tabs.forEach(x=>x.classList.toggle('on',x===t));secs.forEach((s,i)=>s.classList.toggle('on',i===k));});
+
+/* ---- SDD flow ---- */
+const steps=[
+ {ico:'📖',nm:'User story',chk:false,what:'Start from the need: "As a doctor, I want abnormal lab results flagged so I can review them first."',agent:'Reads the story and the codebase. Asks you clarifying questions instead of guessing.',you:'Answer its questions: what counts as critical, which units, who gets notified…'},
+ {ico:'📝',nm:'Spec',chk:true,what:'Write a one-page spec: goal, out of scope, acceptance criteria, constraints, test plan.',agent:'Drafts spec.md from the story and your answers.',you:'Review and approve the spec. This is your most important checkpoint.'},
+ {ico:'🗺️',nm:'Plan',chk:true,what:'Decide how to build it: which files change, the approach, the risks.',agent:'Reads the spec and the code, then proposes plan.md. No code yet.',you:'Approve the approach before any code is written. Catch wrong designs early.'},
+ {ico:'📋',nm:'Tasks',chk:false,what:'Break the plan into small, testable steps.',agent:'Writes tasks.md: numbered, each one checkable on its own.',you:'Quick sanity check: are the tasks small enough?'},
+ {ico:'🛠️',nm:'Build',chk:false,what:'Implement one task at a time, tests first.',agent:'Writes failing tests, writes code, runs tests, fixes, repeats.',you:'Watch the diffs. Stop it if it drifts.'},
+ {ico:'🔍',nm:'Check',chk:true,what:'Compare the result against the spec, criterion by criterion.',agent:'Reports which acceptance criteria are met and which are untested or missing.',you:'Review the PR yourself. You decide what ships, never the agent.'}
+];
+const flow=$('#flow');let fi=0,fPlay=null;
+steps.forEach((s,i)=>{
+  if(i){const l=document.createElement('div');l.className='flink';flow.appendChild(l);}
+  const n=document.createElement('div');n.className='fnode';n.innerHTML=`<div class="dot">${s.ico}${s.chk?'<span class="chk">✋</span>':''}</div><div class="nm">${s.nm}</div>`;
+  n.onclick=()=>{stopFlow();fSet(i);};flow.appendChild(n);
+});
+function fSet(i){fi=i;const nodes=$$('#flow .fnode'),links=$$('#flow .flink');
+  nodes.forEach((n,k)=>{n.classList.toggle('on',k===i);n.classList.toggle('done',k<i);});
+  links.forEach((l,k)=>l.classList.toggle('done',k<i));
+  const s=steps[i];$('#fWhat').textContent=s.what;$('#fAgent').textContent=s.agent;$('#fYou').textContent=s.you;
+  ['#fWhat','#fAgent','#fYou'].forEach(q=>{const e=$(q);e.classList.remove('fade-in');void e.offsetWidth;e.classList.add('fade-in');});
+}
+function stopFlow(){clearInterval(fPlay);fPlay=null;$('#flowPlay').textContent='▶ Auto-play';}
+$('#flowPlay').onclick=()=>{if(fPlay){stopFlow();return;}$('#flowPlay').textContent='⏸ Pause';fSet(0);fPlay=setInterval(()=>{if(fi>=steps.length-1){stopFlow();return;}fSet(fi+1);},2600);};
+fSet(0);
+
+/* ---- agent loop ---- */
+const lnodes=$$('.lnode'),dot=$('#loopDot'),log=$('#agentLog');
+const script=[
+ [0,'<span style="color:#a78bfa">think</span>  Task 1: flag CRITICAL potassium results'],
+ [1,'<span style="color:#60a5fa">read</span>   flagging.py'],
+ [1,'<span style="color:#60a5fa">edit</span>   test_flagging.py (+1 failing test)'],
+ [1,'<span style="color:#60a5fa">run</span>    pytest'],
+ [2,'<span style="color:#fb7185">result</span> 1 failed: test_critical_potassium_is_flagged'],
+ [3,'<span style="color:#fbbf24">loop</span>   test fails as expected → implement'],
+ [0,'<span style="color:#a78bfa">think</span>  add a critical threshold to flag_result()'],
+ [1,'<span style="color:#60a5fa">edit</span>   flagging.py'],
+ [1,'<span style="color:#60a5fa">run</span>    pytest'],
+ [2,'<span style="color:#4ade80">result</span> 14 passed, 0 failed'],
+ [3,'<span style="color:#4ade80">done</span>   task 1 complete → waiting for your review ✋']
+];
+let li=0,lTimer=null;const ang=[-90,0,90,180];
+function lstep(){
+  const [n,txt]=script[li];
+  lnodes.forEach((x,k)=>x.classList.toggle('on',k===n));
+  const a=ang[n]*Math.PI/180;dot.setAttribute('cx',200+140*Math.cos(a));dot.setAttribute('cy',200+140*Math.sin(a));
+  const d=document.createElement('div');d.innerHTML=txt;log.appendChild(d);while(log.children.length>7)log.firstChild.remove();
+  li++;if(li>=script.length){clearInterval(lTimer);lTimer=null;}
+}
+enter.loop=()=>{clearInterval(lTimer);li=0;log.innerHTML='';lTimer=setInterval(lstep,1100);};
+dot.style.transition='cx .6s, cy .6s';
+
+/* ---- comparison toggle ---- */
+$$('#cmpTog button').forEach(b=>b.onclick=()=>{$$('#cmpTog button').forEach(x=>x.classList.toggle('on',x===b));$('#cmpTable').className='cmp '+b.dataset.f;});
+$$('#cmpTable tbody tr').forEach((tr,i)=>tr.style.transitionDelay=(i*0.08)+'s');
+
+/* ---- quiz ---- */
+const Q=[
+ ['Fix a typo in an error message','Just prompt','Tiny, low-risk, easy to verify by eye.'],
+ ['Clickable UI prototype for a hackathon idea','Just prompt','Throwaway: vibe coding is fine here.'],
+ ['Add a "sort by date" option to an existing list','Plan first','Small but touches existing code: review a plan, then go.'],
+ ['Flag abnormal lab results, with critical alerts & audit trail','Full spec','Many hidden decisions plus compliance: write the spec.'],
+ ['Change how patient records are shared with external labs','Full spec','Patient data and external parties: maximum care.']
+];
+function makeQuiz(box,scoreEl,resetBtn,items,opts){
+ let score=0;
+ function build(){box.innerHTML='';score=0;scoreEl.textContent=`0 / ${items.length}`;
+  items.forEach(([q,ans,why])=>{
+   const r=document.createElement('div');r.className='qrow';
+   r.innerHTML=`<div class="q">${q}<small></small></div><div class="qopts">${opts.map(o=>`<button>${o}</button>`).join('')}</div>`;
+   r.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+     if(r.dataset.done)return;r.dataset.done=1;
+     const ok=b.textContent===ans;b.classList.add(ok?'pick-right':'pick-wrong');r.classList.add(ok?'right':'wrong');
+     if(!ok)[...r.querySelectorAll('button')].find(x=>x.textContent===ans).classList.add('pick-right');
+     r.querySelector('small').textContent=(ok?'✓ ':'✗ ')+why;
+     if(ok)score++;scoreEl.textContent=`${score} / ${items.length}`;
+   });
+   box.appendChild(r);
+  });}
+ resetBtn.onclick=build;build();
+}
+makeQuiz($('#quiz'),$('#qScore'),$('#qReset'),Q,['Just prompt','Plan first','Full spec']);
+
+/* ---- sort-it quiz (key terms) ---- */
+makeQuiz($('#sortQuiz'),$('#sScore'),$('#sReset'),[
+ ['"Never modify an original lab value. Keep an audit trail."','Project rules','True for every feature: a non-negotiable in the constitution.'],
+ ['"A potassium result above 6.0 mmol/L is flagged CRITICAL."','Feature spec','A rule for this feature: an acceptance criterion.'],
+ ['"We build with Python 3.11, FastAPI and PostgreSQL."','Project rules','Tech stack: part of the constitution / instruction file.'],
+ ['"Add a flag column and a flag_result() function in flagging.py."','Plan','That\'s HOW we build it, not WHAT. It belongs in the plan.'],
+ ['"Suggesting treatment is out of scope."','Feature spec','Out of scope is part of the spec: it stops the agent over-building.'],
+ ['"Run the tests with pytest before you finish."','Project rules','A build/test command: classic instruction-file content.']
+],['Project rules','Feature spec','Plan']);
+
+/* ---- glossary ---- */
+const G=[
+ {g:'Project level'},
+ {i:'🏛️',t:'Constitution',q:'The project\'s lasting identity and rules',d:'A short document with the project\'s mission, tech stack, roadmap and non-negotiable rules. Every feature must respect it.',x:'Mission: lab results platform for our clinics\nStack: Python 3.11 · FastAPI · PostgreSQL\nRule: never modify an original lab value',a:'<b>Spec Kit:</b> constitution.md · <b>Kiro:</b> steering files · <b>Us:</b> a section inside the instruction file'},
+ {i:'📄',t:'Instruction file',q:'AGENTS.md · CLAUDE.md · copilot-instructions.md',d:'A file in the repo that the agent reads automatically at the start of every task. Keep it short: how to build, how to test, conventions to follow.',x:'Setup: pip install -r requirements.txt\nTest:  pytest (must pass before finishing)\nStyle: type hints everywhere, no global state',a:'<b>AGENTS.md</b> is the cross-tool standard; Copilot and Claude Code each also have their own file.'},
+ {g:'Feature level'},
+ {i:'📝',t:'Feature spec',q:'WHAT to build, and why',must:1,d:'A one-page description of one feature: goal, out of scope, acceptance criteria, constraints, test plan. Written before code, approved by a human.',x:'specs/lab-result-flags/spec.md',a:'Also called: <b>specification</b>, <b>requirements</b>'},
+ {i:'✅',t:'Acceptance criteria',q:'The testable rules inside a spec',must:1,d:'Concrete, checkable statements of correct behavior. Each one becomes at least one test. The most important part of any spec.',x:'Given a potassium result of 6.8 mmol/L\nWhen the result is saved\nThen it is flagged CRITICAL and the ordering doctor is notified',a:'Format: <b>Given / When / Then</b>'},
+ {i:'🗺️',t:'Plan',q:'HOW we\'ll build it',d:'The technical approach: which files change, data model changes, risks. Written by the agent from the spec, approved by you before any code.',x:'1. Add flag + flag_reason fields to LabResult\n2. flagging.py: compare value with the reference range\n3. CRITICAL results → notify the ordering doctor',a:'Also called: <b>implementation plan</b>, <b>design</b>'},
+ {i:'📋',t:'Tasks',q:'The small steps',d:'The plan broken into small, numbered steps that can each be built and tested on their own. The agent works through them one at a time.',x:'[ ] T1 Synthetic reference-range table\n[ ] T2 Flag HIGH / LOW (+ test)\n[ ] T3 Flag CRITICAL (+ test)\n[ ] T4 Notify ordering doctor (+ test)',a:'Also called: <b>task list</b>, <b>implementation steps</b>'},
+ {i:'🔍',t:'Validation',q:'Did we build it right?',d:'Checking the finished code against the spec, criterion by criterion. Passing tests are not enough: tests can miss a criterion entirely.',x:'AC1 HIGH / LOW flagged          ✅ tested\nAC2 CRITICAL flagged            ✅ tested\nAC3 wrong unit rejected         ⚠️ no test!',a:'Also called: <b>verification</b>, <b>spec review</b>'},
+ {g:'Working with agents'},
+ {i:'🧠',t:'Context',q:'Everything the agent can "see" right now',must:1,d:'The instructions, files, spec and conversation the agent is working from. It can only act on what is in its context. Specs and instruction files exist to give it the <i>right</i> context.',x:'Too little context → the agent guesses\nToo much context  → it gets confused and forgets\nRight context     → spec + relevant files only',a:'Also called: <b>context window</b>'},
+ {i:'🤖',t:'Agent mode vs chat',q:'Answering vs doing',must:1,d:'<b>Chat</b> answers questions and suggests code that you copy. <b>Agent mode</b> edits files, runs commands and tests, and keeps going until the task is done.',x:'Chat:  "Here is how you could write flag_result()…"\nAgent: edited 3 files · ran pytest · 14 passed',a:'In <b>Copilot</b>: the Agent mode picker · <b>Claude Code</b> is an agent by default'},
+ {i:'❓',t:'Clarify',q:'The agent asks before it writes',d:'Before writing the spec, the agent asks you questions about anything ambiguous, instead of guessing silently.',x:'Agent: "Should critical results be treated differently from abnormal ones?"\nAgent: "What if the unit is mg/dL instead of mmol/L?"',a:'Prompt: <b>"Interview me before writing the spec"</b>'},
+ {i:'✋',t:'Human checkpoint',q:'Nothing moves on without your approval',must:1,d:'A point where the agent stops and waits for a human to approve: after the spec, after the plan, and before anything is merged.',x:'✋ Approve spec → ✋ Approve plan → ✋ Review the PR',a:'Also called: <b>human-in-the-loop</b>'},
+ {i:'🌱',t:'Living spec / spec drift',q:'Keep the spec true',d:'When a decision changes during the build, update the spec. A spec that no longer matches the code ("drift") is worse than no spec.',x:'Decision changed: critical potassium is now above 6.2\n→ update spec.md first, then let the agent change the code',a:'The opposite of a frozen <b>waterfall</b> document'}
+];
+const glist=$('#glist'),gcard=$('#gcard');let gBtns=[];
+G.forEach(e=>{
+ if(e.g){const h=document.createElement('div');h.className='grp';h.textContent=e.g;glist.appendChild(h);return;}
+ const b=document.createElement('button');b.className='gterm'+(e.must?' must':'');b.innerHTML=`<i>${e.i}</i>${e.t}`;
+ b.onclick=()=>gShow(e,b);glist.appendChild(b);gBtns.push([b,e]);
+});
+function gShow(e,b){gBtns.forEach(([x])=>x.classList.toggle('on',x===b));
+ gcard.innerHTML=`<div class="gt">${e.i} ${e.t}</div><div class="gq">${e.q}</div><div class="gd">${e.d}</div><div class="gx mono"><b>Example · lab result flags</b>${e.x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div><div class="ga">${e.a}</div>`;
+ gcard.classList.remove('fade-in');void gcard.offsetWidth;gcard.classList.add('fade-in');}
+gShow(gBtns[0][1],gBtns[0][0]);
+
+/* ---- start ---- */
+const h=parseInt(location.hash.slice(1));go(isNaN(h)?0:h-1);
+})();
+</script>
+<script src="deck-nav.js" data-part="1"></script>
+</body>
+</html>

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec-driven and agentic engineering · Part 2 · Setup</title>
+<style>
+:root{
+  --bg:#0b1324; --card:#16233f; --card2:#1c2c4f; --line:#2a3b61;
+  --ink:#eef3fb; --muted:#9fb0cc; --dim:#6c7fa0;
+  --teal:#2dd4bf; --teal2:#14b8a6; --blue:#60a5fa; --amber:#fbbf24; --coral:#fb7185; --green:#4ade80; --violet:#a78bfa;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#060b16;color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+code,.mono{font-family:"Cascadia Code",Consolas,"SF Mono",monospace}
+#viewport{position:fixed;inset:0}
+#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform-origin:center center;
+  background:radial-gradient(1200px 600px at 85% -10%,#173058 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#0f3a44 0%,transparent 55%),var(--bg);
+  border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.slide{position:absolute;inset:0;padding:56px 72px 70px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(40px);transition:opacity .45s ease,transform .45s ease}
+.slide.active{opacity:1;pointer-events:auto;transform:none}
+.slide.prev{transform:translateX(-40px)}
+.kicker{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:10px}
+h1{font-size:60px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:40px;line-height:1.1;font-weight:800;letter-spacing:-.01em;margin-bottom:20px}
+h3{font-size:19px;font-weight:700}
+p.lead{font-size:22px;color:var(--muted);line-height:1.45}
+.grad{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl{color:var(--teal);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(96,165,250,.15);color:var(--blue)}
+.btn{padding:9px 16px;border-radius:10px;background:var(--teal2);color:#04201c;font-weight:700;font-size:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);border-color:var(--teal)}
+.fade-in{animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.term-bar{display:flex;gap:7px;padding:10px 14px;background:#0d172b;border-bottom:1px solid var(--line);align-items:center}
+.term-bar i{width:11px;height:11px;border-radius:50%;display:block}
+.term-bar small{margin-left:10px;color:var(--dim);font-size:12px}
+
+/* chrome */
+#progress{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .4s}
+#footer{position:absolute;left:72px;right:24px;bottom:18px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim);z-index:5}
+#dots{display:flex;gap:7px}
+#dots button{width:9px;height:9px;border-radius:50%;background:var(--line);transition:all .2s}
+#dots button.on{background:var(--teal);width:24px;border-radius:6px}
+#navbtns{display:flex;gap:8px;align-items:center}
+#navbtns button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:16px}
+#navbtns button:hover{color:var(--ink);border-color:var(--teal)}
+#counter{min-width:52px;text-align:center}
+#notes{position:fixed;right:16px;bottom:16px;width:420px;max-height:45vh;overflow:auto;background:#0f1a30f2;border:1px solid var(--line);border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.55;color:#d7e1f2;display:none;z-index:50}
+#notes.show{display:block}
+#notes h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
+#notes ul{padding-left:18px}#notes li{margin-bottom:6px}
+#help{position:fixed;left:16px;bottom:16px;font-size:12px;color:var(--dim)}
+#help kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:0 2px;color:var(--muted)}
+.notes-src{display:none}
+
+/* title */
+.title-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px}
+.bigicons{position:absolute;right:90px;top:170px;display:grid;grid-template-columns:repeat(3,110px);gap:18px}
+.bigicons div{height:110px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:44px;animation:bob 4s ease-in-out infinite}
+.bigicons div:nth-child(2n){animation-delay:-2s}
+@keyframes bob{50%{transform:translateY(-8px)}}
+
+/* checklist */
+.ready{display:flex;align-items:center;gap:22px;margin-bottom:18px}
+.ring{width:84px;height:84px;position:relative;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:20px}
+.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.chk{display:flex;gap:14px;align-items:center;text-align:left;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);transition:all .2s}
+.chk:hover{border-color:var(--blue)}
+.chk .box{width:30px;height:30px;border-radius:9px;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:16px;color:transparent;transition:all .2s}
+.chk.on{border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.06)}
+.chk.on .box{background:var(--green);border-color:var(--green);color:#052e16}
+.chk .ico{font-size:24px;flex:none}
+.chk .t{flex:1;min-width:0}
+.chk .t b{display:block;font-size:16.5px}
+.chk .t small{color:var(--dim);font-size:13px}
+.chk code{font-size:12.5px;color:var(--teal);background:#070d1a;border:1px solid var(--line);padding:3px 8px;border-radius:7px;white-space:nowrap}
+.chk.opt .t b::after{content:"optional";margin-left:8px;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--violet);background:rgba(167,139,250,.14);padding:2px 6px;border-radius:5px;vertical-align:2px}
+
+/* install steps */
+.ostog{display:flex;gap:8px;margin-bottom:14px}
+.ostog button{padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--muted)}
+.ostog button.on{background:var(--card2);color:var(--ink);border-color:var(--teal)}
+.isteps{display:flex;flex-direction:column;gap:8px}
+.istep{display:grid;grid-template-columns:44px 250px 1fr 74px;gap:14px;align-items:center;padding:8px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.istep .n{width:34px;height:34px;border-radius:10px;background:rgba(45,212,191,.14);color:var(--teal);display:grid;place-items:center;font-weight:800}
+.istep .what b{display:block;font-size:16px}
+.istep .what small{color:var(--dim);font-size:12.5px}
+.istep code{display:block;background:#070d1a;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:14px;color:#cfe0f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copy{padding:7px 0;border-radius:8px;border:1px solid var(--line);font-size:12.5px;color:var(--muted);font-weight:700}
+.copy:hover{border-color:var(--teal);color:var(--ink)}
+.copy.done{color:var(--green);border-color:var(--green)}
+.pkgs{margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.pkgs span{padding:4px 11px;border-radius:999px;background:rgba(96,165,250,.12);color:#cfe3ff;font-size:13px;font-weight:600}
+
+/* verify terminal */
+.vwrap{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;flex:1;min-height:0}
+.term{background:#070d1a;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.tbody{padding:16px 18px;font-size:14.5px;line-height:1.75;flex:1}
+.tbody .cmd{color:var(--amber)}
+.tbody .ok{color:var(--green)}
+.tbody .warn{color:var(--amber)}
+.tbody .end{margin-top:8px;font-weight:700;color:var(--teal)}
+.side .card{margin-bottom:14px}
+.side h3{margin-bottom:6px}
+.side p{color:var(--muted);font-size:15.5px;line-height:1.5}
+
+/* agent mode mock */
+.amwrap{display:grid;grid-template-columns:470px 1fr;gap:28px;flex:1;min-height:0}
+.vsc{background:#0a1222;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.vsc .chat{flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:14px;overflow:hidden}
+.msg{padding:10px 12px;border-radius:12px;line-height:1.45;max-width:92%}
+.msg.u{align-self:flex-end;background:#1d3a6b}
+.msg.a{background:var(--card)}
+.msg.perm{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.45)}
+.msg.perm .acts{display:flex;gap:8px;margin-top:8px}
+.msg.perm .acts span{padding:4px 12px;border-radius:7px;font-size:12.5px;font-weight:700}
+.inputbox{border-top:1px solid var(--line);padding:12px 14px;display:flex;align-items:center;gap:10px}
+.inputbox .fake{flex:1;color:var(--dim);font-size:13.5px}
+.modepick{position:relative}
+.modebtn{padding:6px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink);background:var(--card2)}
+.modemenu{position:absolute;bottom:40px;left:0;width:210px;background:#101b31;border:1px solid var(--line);border-radius:10px;padding:6px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.modemenu.show{display:block}
+.modemenu button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px;font-size:13.5px}
+.modemenu button small{display:block;color:var(--dim);font-size:11.5px}
+.modemenu button:hover,.modemenu button.on{background:var(--card2)}
+.modes{display:flex;flex-direction:column;gap:12px}
+.mode{padding:14px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);transition:all .25s}
+.mode.on{border-color:var(--teal);background:rgba(45,212,191,.08)}
+.mode h3{font-size:17px;display:flex;gap:8px;align-items:center}
+.mode p{color:var(--muted);font-size:14.5px;margin-top:4px;line-height:1.45}
+.tip{margin-top:auto;padding:12px 16px;border-radius:12px;border:1px dashed rgba(251,191,36,.5);color:#fde68a;font-size:14.5px}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.rule{display:flex;gap:16px;align-items:flex-start;padding:20px}
+.rule .ico{font-size:34px}
+.rule h3{font-size:20px;margin-bottom:6px}
+.rule p{color:var(--muted);font-size:15.5px;line-height:1.45}
+
+/* troubleshooting */
+.acc{display:flex;flex-direction:column;gap:8px}
+.ai{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ai>button{width:100%;text-align:left;padding:13px 18px;font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.ai>button::after{content:"+";color:var(--teal);font-size:20px}
+.ai.open>button::after{content:"–"}
+.ai .body{max-height:0;overflow:hidden;transition:max-height .3s;padding:0 18px;color:var(--muted);font-size:15px;line-height:1.5}
+.ai.open .body{max-height:140px;padding-bottom:14px}
+.ai code{background:#070d1a;border:1px solid var(--line);padding:2px 7px;border-radius:6px;color:#cfe0f5;font-size:13px}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 0 TITLE -->
+<section class="slide">
+  <div class="title-wrap">
+    <div><span class="pill">AI Week · Technical track</span> <span class="pill" style="background:rgba(45,212,191,.15);color:var(--teal)">Part 2 · Setup</span></div>
+    <h1>Get <span class="grad">set up</span></h1>
+    <p class="lead" style="max-width:560px">Everything you need on your laptop to follow the demo and do the practice task.</p>
+    <p style="color:var(--dim);font-size:15px">About 20 minutes, done <b style="color:var(--muted)">before</b> the session · the full guide is in the Teams channel</p>
+  </div>
+  <div class="bigicons" aria-hidden="true"><div>🧑‍💻</div><div>🤖</div><div>🐍</div><div>🌿</div><div>📦</div><div>✅</div></div>
+  <div class="notes-src"><ul><li>In the live session this whole part takes 2–3 minutes: a quick recap of the pre-work and a show of hands for who's ready.</li><li>Send the pre-work guide (02-Setup-Prework.md) a week ahead. Don't fix installs live.</li></ul></div>
+</section>
+
+<!-- 1 CHECKLIST -->
+<section class="slide">
+  <div class="kicker">What you need</div>
+  <div class="ready">
+    <div class="ring"><svg width="84" height="84"><circle cx="42" cy="42" r="36" fill="none" stroke="#2a3b61" stroke-width="8"/><circle id="ringArc" cx="42" cy="42" r="36" fill="none" stroke="#4ade80" stroke-width="8" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2" style="transition:stroke-dashoffset .4s"/></svg><b id="ringTxt">0/6</b></div>
+    <div><h2 style="margin:0">Your setup checklist</h2><div style="color:var(--dim);font-size:15px;margin-top:4px">Click each item as you confirm it works</div></div>
+  </div>
+  <div class="checks" id="checks">
+    <button class="chk"><span class="box">✓</span><span class="ico">🧑‍💻</span><span class="t"><b>VS Code</b><small>Latest version</small></span><code>Help → About</code></button>
+    <button class="chk"><span class="box">✓</span><span class="ico">🤖</span><span class="t"><b>GitHub Copilot</b><small>Signed in, Agent mode available</small></span><code>Ctrl+Alt+I</code></button>
+    <button class="chk"><span class="box">✓</span><span class="ico">🐍</span><span class="t"><b>Python 3.11+</b><small>Plus the Python extension for VS Code</small></span><code>python --version</code></button>
+    <button class="chk"><span class="box">✓</span><span class="ico">🌿</span><span class="t"><b>Git</b><small>To clone the repo and track changes</small></span><code>git --version</code></button>
+    <button class="chk"><span class="box">✓</span><span class="ico">📦</span><span class="t"><b>Starter repo</b><small>Cloned, packages installed</small></span><code>pytest</code></button>
+    <button class="chk"><span class="box">✓</span><span class="ico">✅</span><span class="t"><b>Setup check</b><small>All green, screenshot posted in Teams</small></span><code>python verify_setup.py</code></button>
+    <button class="chk opt" data-opt="1" style="grid-column:span 2"><span class="box">✓</span><span class="ico">✳️</span><span class="t"><b>Claude Code</b><small>A second agent, for comparison. Only if your organisation has approved it.</small></span><code>claude --version</code></button>
+  </div>
+  <div class="notes-src"><ul><li>Ask for a show of hands, or 👍 reactions in Teams: who has all six green?</li><li>Claude Code is optional; everything in the demo works with Copilot alone.</li></ul></div>
+</section>
+
+<!-- 2 INSTALL -->
+<section class="slide">
+  <div class="kicker">Install</div>
+  <h2 style="margin-bottom:12px">From zero to green tests in <span class="grad">6 commands</span></h2>
+  <div class="ostog" id="osTog"><button class="on" data-os="win">🪟 Windows (PowerShell)</button><button data-os="mac">🍎 macOS / Linux</button></div>
+  <div class="isteps" id="isteps"></div>
+  <div class="pkgs">Installed for you by <code class="mono" style="color:var(--teal)">requirements.txt</code>: <span>FastAPI</span><span>Uvicorn</span><span>Pydantic</span><span>pytest</span><span>HTTPX</span></div>
+  <div class="notes-src"><ul><li>The repo link goes in the Teams channel.</li><li>The most common Windows issue is the script execution policy when activating the virtual environment. The fix is on the "Stuck?" slide.</li></ul></div>
+</section>
+
+<!-- 3 VERIFY -->
+<section class="slide" data-onenter="verify">
+  <div class="kicker">Check you're ready</div>
+  <h2>One command tells you if you're ready</h2>
+  <div class="vwrap">
+    <div class="term">
+      <div class="term-bar"><i style="background:#fb7185"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><small>lab-flags · terminal</small></div>
+      <div class="tbody mono" id="vbody"></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>✅ All green?</h3><p>Post a screenshot in the <b style="color:var(--ink)">AI Week Teams channel</b>. That's your ticket to the practice task.</p></div>
+      <div class="card"><h3>❌ Something red?</h3><p>The script tells you which item failed and how to fix it. Still stuck? Ask in the channel <b style="color:var(--ink)">before</b> the session.</p></div>
+      <button class="btn ghost" id="vReplay">↻ Replay</button>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>verify_setup.py ships with the starter repo. It checks Python version, packages, Git and that the tests pass.</li></ul></div>
+</section>
+
+<!-- 4 AGENT MODE -->
+<section class="slide">
+  <div class="kicker">Turn on agent mode</div>
+  <h2 style="margin-bottom:16px">Chat answers. <span class="grad">Agent does.</span></h2>
+  <div class="amwrap">
+    <div class="vsc">
+      <div class="term-bar"><i style="background:#fb7185"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><small>Copilot Chat</small></div>
+      <div class="chat" id="chat"></div>
+      <div class="inputbox">
+        <div class="modepick"><button class="modebtn" id="modeBtn">Ask ▾</button>
+          <div class="modemenu" id="modeMenu">
+            <button data-m="Ask">💬 Ask<small>Answers questions, suggests code</small></button>
+            <button data-m="Plan">🗺️ Plan<small>Researches and proposes a plan, no edits</small></button>
+            <button data-m="Agent">🤖 Agent<small>Edits files, runs commands &amp; tests</small></button>
+          </div></div>
+        <span class="fake">Run the tests in this project and tell me how many passed</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-width:0">
+      <div class="modes" id="modes">
+        <div class="mode" data-m="Ask"><h3>💬 Ask</h3><p>Explains and suggests. You copy code yourself. Nothing changes in your project.</p></div>
+        <div class="mode" data-m="Plan"><h3>🗺️ Plan</h3><p>Reads your code and proposes a step-by-step plan for you to review. No edits.</p></div>
+        <div class="mode" data-m="Agent"><h3>🤖 Agent</h3><p>Edits files, runs commands and tests, and keeps going until done, <b style="color:var(--ink)">asking before risky steps</b>.</p></div>
+      </div>
+      <div class="tip">👉 Click the mode picker and choose <b>Agent</b>. Mode names can differ slightly between Copilot versions.</div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Click the mode button and pick Agent to play the smoke test.</li><li>Point out the permission prompt: the agent asks before running a command. That's your first human checkpoint. Read it, then allow.</li></ul></div>
+</section>
+
+<!-- 5 RULES -->
+<section class="slide">
+  <div class="kicker">Ground rules</div>
+  <h2>Four rules for every tool, every time</h2>
+  <div class="rules">
+    <div class="card rule"><div class="ico">🧪</div><div><h3>Synthetic data only</h3><p>Never paste real patient, employee or client data into any AI tool. The starter repo has made-up data for everything.</p></div></div>
+    <div class="card rule"><div class="ico">✅</div><div><h3>Approved tools only</h3><p>Use your company GitHub account and the Copilot licence from IT. No personal accounts or unapproved tools.</p></div></div>
+    <div class="card rule"><div class="ico">👀</div><div><h3>Read before you allow</h3><p>When the agent asks to run a command or edit a file, read what it wants to do first. Never click "allow" on autopilot.</p></div></div>
+    <div class="card rule"><div class="ico">🔑</div><div><h3>No secrets</h3><p>Never paste passwords, API keys or connection strings into a chat or a prompt.</p></div></div>
+  </div>
+  <div class="notes-src"><ul><li>These apply in the demo, the practice task and the hackathon.</li></ul></div>
+</section>
+
+<!-- 6 STUCK -->
+<section class="slide">
+  <div class="kicker">Stuck?</div>
+  <h2 style="margin-bottom:16px">Common fixes <span style="font-size:16px;color:var(--dim);font-weight:400">· click a problem</span></h2>
+  <div class="acc" id="acc">
+    <div class="ai"><button>"python" is not recognised (Windows)</button><div class="body">Re-run the Python installer and tick <b>Add python.exe to PATH</b>. Or try <code>py --version</code> instead.</div></div>
+    <div class="ai"><button>"Activate.ps1 cannot be loaded… running scripts is disabled"</button><div class="body">Run <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> once, then activate again. If IT policy blocks it, use Command Prompt and <code>.venv\Scripts\activate.bat</code>.</div></div>
+    <div class="ai"><button>pip install fails or times out</button><div class="body">You're probably behind the company proxy. Ask in the Teams channel; we'll share the proxy settings.</div></div>
+    <div class="ai"><button>No "Agent" option in Copilot Chat</button><div class="body">Update VS Code and the GitHub Copilot extension, then run <b>Developer: Reload Window</b>. Still missing? Your organisation may need to enable it. Tell the organisers.</div></div>
+    <div class="ai"><button>Tests fail on a fresh clone</button><div class="body">Check the virtual environment is active: your terminal prompt should start with <code>(.venv)</code>. Then run <code>pip install -r requirements.txt</code> again.</div></div>
+  </div>
+  <div class="notes-src"><ul><li>Same list as the pre-work guide. Mostly for reference after the session.</li></ul></div>
+</section>
+
+<div id="footer">
+  <div id="dots"></div>
+  <div id="navbtns"><button id="prevBtn" aria-label="Previous">←</button><span id="counter"></span><button id="nextBtn" aria-label="Next">→</button><button id="notesBtn" title="Speaker notes (N)">🗒</button><button id="fsBtn" title="Fullscreen (F)">⛶</button></div>
+</div>
+<div id="progress"></div>
+</div></div>
+<div id="notes"><h4>Speaker notes</h4><div id="notesBody"></div></div>
+<div id="help"><kbd>←</kbd><kbd>→</kbd> navigate · <kbd>N</kbd> notes · <kbd>F</kbd> fullscreen</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'),slides=$$('.slide');let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.98;stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+addEventListener('resize',fit);fit();
+const dots=$('#dots');slides.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);dots.appendChild(b);});
+const enter={};
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>{s.classList.toggle('active',k===i);s.classList.toggle('prev',k<i);});cur=i;
+  [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));
+  $('#counter').textContent=`${i+1} / ${slides.length}`;$('#progress').style.width=`${i/(slides.length-1)*100}%`;
+  const n=slides[i].querySelector('.notes-src');$('#notesBody').innerHTML=n?n.innerHTML:'';
+  const fx=slides[i].dataset.onenter;if(fx&&enter[fx])enter[fx]();
+  history.replaceState(null,'','#'+(i+1));}
+$('#prevBtn').onclick=()=>go(cur-1);$('#nextBtn').onclick=()=>go(cur+1);
+$('#notesBtn').onclick=()=>$('#notes').classList.toggle('show');
+$('#fsBtn').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}
+  else if(e.key.toLowerCase()==='n')$('#notes').classList.toggle('show');
+  else if(e.key.toLowerCase()==='f')$('#fsBtn').click();});
+
+/* checklist */
+const req=$$('#checks .chk:not(.opt)');
+function ring(){const n=req.filter(c=>c.classList.contains('on')).length;$('#ringTxt').textContent=`${n}/${req.length}`;$('#ringArc').style.strokeDashoffset=226.2*(1-n/req.length);}
+$$('#checks .chk').forEach(c=>c.onclick=()=>{c.classList.toggle('on');ring();});ring();
+
+/* install steps */
+const STEPS={
+ win:[['Clone the repo','From the Teams channel link','git clone <starter-repo-url> lab-flags'],['Go into it','','cd lab-flags'],['Create a virtual env','Keeps packages separate','python -m venv .venv'],['Activate it','Prompt now starts with (.venv)','.venv\\Scripts\\Activate.ps1'],['Install packages','From requirements.txt','pip install -r requirements.txt'],['Run the tests','All should pass','pytest']],
+ mac:[['Clone the repo','From the Teams channel link','git clone <starter-repo-url> lab-flags'],['Go into it','','cd lab-flags'],['Create a virtual env','Keeps packages separate','python3 -m venv .venv'],['Activate it','Prompt now starts with (.venv)','source .venv/bin/activate'],['Install packages','From requirements.txt','pip install -r requirements.txt'],['Run the tests','All should pass','pytest']]
+};
+function drawSteps(os){const box=$('#isteps');box.innerHTML='';
+ STEPS[os].forEach(([w,s,c],i)=>{const r=document.createElement('div');r.className='istep fade-in';r.style.animationDelay=(i*.05)+'s';
+  r.innerHTML=`<div class="n">${i+1}</div><div class="what"><b>${w}</b><small>${s}</small></div><code class="mono"></code><button class="copy">Copy</button>`;
+  r.querySelector('code').textContent=c;
+  r.querySelector('.copy').onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).catch(()=>{}).finally(()=>{b.textContent='Copied ✓';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done');},1500);});};
+  box.appendChild(r);});}
+$$('#osTog button').forEach(b=>b.onclick=()=>{$$('#osTog button').forEach(x=>x.classList.toggle('on',x===b));drawSteps(b.dataset.os);});
+drawSteps('win');
+
+/* verify terminal */
+let vT=[];
+enter.verify=()=>{vT.forEach(clearTimeout);vT=[];const b=$('#vbody');b.innerHTML='';
+ const L=[['cmd','(.venv) PS C:\\work\\lab-flags> python verify_setup.py'],['','Checking your setup…'],['ok','✅ Python 3.12.4 (3.11+ required)'],['ok','✅ Git 2.47.0'],['ok','✅ Packages: fastapi, uvicorn, pydantic, pytest, httpx'],['ok','✅ Virtual environment active'],['ok','✅ Tests: 12 passed'],['end','🎉 You\'re ready! Post a screenshot in the Teams channel.']];
+ L.forEach(([c,t],i)=>vT.push(setTimeout(()=>{const d=document.createElement('div');d.className=c+' fade-in';d.textContent=t;b.appendChild(d);},400+i*(i<2?500:650))));};
+$('#vReplay').onclick=()=>enter.verify();
+
+/* agent mode mock */
+const chat=$('#chat'),menu=$('#modeMenu');let cT=[];
+function setMode(m){$('#modeBtn').textContent=m+' ▾';$$('#modes .mode').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$$('#modeMenu button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));menu.classList.remove('show');runChat(m);}
+function add(cls,html,delay){cT.push(setTimeout(()=>{const d=document.createElement('div');d.className='msg '+cls+' fade-in';d.innerHTML=html;chat.appendChild(d);},delay));}
+function runChat(m){cT.forEach(clearTimeout);cT=[];chat.innerHTML='';
+ add('u','Run the tests in this project and tell me how many passed',100);
+ if(m==='Ask'){add('a','You can run them yourself with:<br><code class="mono">pytest</code><br>I can\'t run commands in Ask mode.',900);}
+ else if(m==='Plan'){add('a','Plan:<br>1. Activate the virtual environment<br>2. Run <code class="mono">pytest</code><br>3. Summarise the results<br><span style="color:var(--dim)">Switch to Agent to run it.</span>',900);}
+ else{add('a','I\'ll run the test suite.',800);
+  add('perm','✋ <b>Run command?</b><br><code class="mono">pytest</code><div class="acts"><span style="background:var(--teal2);color:#04201c">Allow</span><span style="border:1px solid var(--line);color:var(--muted)">Skip</span></div>',1700);
+  add('a','<span style="color:var(--green)">12 passed</span> in 0.84s. All tests in <code class="mono">tests/</code> pass. ✅',3600);}}
+$('#modeBtn').onclick=e=>{e.stopPropagation();menu.classList.toggle('show');};
+$$('#modeMenu button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$$('#modes .mode').forEach(x=>x.onclick=()=>setMode(x.dataset.m));
+document.addEventListener('click',()=>menu.classList.remove('show'));
+setMode('Ask');
+
+/* accordion */
+$$('#acc .ai>button').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));
+
+const h=parseInt(location.hash.slice(1));go(isNaN(h)?0:h-1);
+})();
+</script>
+<script src="deck-nav.js" data-part="2"></script>
+</body>
+</html>

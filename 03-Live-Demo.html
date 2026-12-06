@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec-driven and agentic engineering · Part 3 · Live demo</title>
+<style>
+:root{
+  --bg:#0b1324; --card:#16233f; --card2:#1c2c4f; --line:#2a3b61;
+  --ink:#eef3fb; --muted:#9fb0cc; --dim:#6c7fa0;
+  --teal:#2dd4bf; --teal2:#14b8a6; --blue:#60a5fa; --amber:#fbbf24; --coral:#fb7185; --green:#4ade80; --violet:#a78bfa;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#060b16;color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+code,.mono{font-family:"Cascadia Code",Consolas,"SF Mono",monospace}
+#viewport{position:fixed;inset:0}
+#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform-origin:center center;
+  background:radial-gradient(1200px 600px at 85% -10%,#173058 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#0f3a44 0%,transparent 55%),var(--bg);
+  border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.slide{position:absolute;inset:0;padding:50px 72px 70px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(40px);transition:opacity .45s ease,transform .45s ease}
+.slide.active{opacity:1;pointer-events:auto;transform:none}
+.slide.prev{transform:translateX(-40px)}
+.kicker{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.kicker .num{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:rgba(45,212,191,.15);font-size:13px}
+h1{font-size:58px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:36px;line-height:1.1;font-weight:800;letter-spacing:-.01em;margin-bottom:16px}
+h3{font-size:18px;font-weight:700}
+p.lead{font-size:22px;color:var(--muted);line-height:1.45}
+.grad{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl{color:var(--teal);font-weight:700}
+.warn{color:var(--coral);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(96,165,250,.15);color:var(--blue)}
+.btn{padding:9px 16px;border-radius:10px;background:var(--teal2);color:#04201c;font-weight:700;font-size:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);border-color:var(--teal)}
+.row{display:flex;gap:22px}.col{flex:1;min-width:0}
+.fade-in{animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* chrome */
+#progress{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .4s}
+#footer{position:absolute;left:72px;right:24px;bottom:18px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim);z-index:5}
+#dots{display:flex;gap:7px}
+#dots button{width:9px;height:9px;border-radius:50%;background:var(--line);transition:all .2s}
+#dots button.on{background:var(--teal);width:24px;border-radius:6px}
+#navbtns{display:flex;gap:8px;align-items:center}
+#navbtns button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:16px}
+#navbtns button:hover{color:var(--ink);border-color:var(--teal)}
+#counter{min-width:52px;text-align:center}
+#notes{position:fixed;right:16px;bottom:16px;width:420px;max-height:45vh;overflow:auto;background:#0f1a30f2;border:1px solid var(--line);border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.55;color:#d7e1f2;display:none;z-index:50}
+#notes.show{display:block}
+#notes h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
+#notes ul{padding-left:18px}#notes li{margin-bottom:6px}
+#help{position:fixed;left:16px;bottom:16px;font-size:12px;color:var(--dim)}
+#help kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:0 2px;color:var(--muted)}
+.notes-src{display:none}
+
+/* step timer chip */
+.steptimer{position:absolute;top:44px;right:60px;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted);transition:all .3s}
+.steptimer b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--ink);min-width:58px;text-align:right}
+.steptimer .jump{font-family:"Cascadia Code",Consolas,monospace;font-size:12px;color:var(--dim)}
+.steptimer.late{border-color:var(--amber);background:rgba(251,191,36,.08)}
+.steptimer.late b{color:var(--amber)}
+.steptimer.over{border-color:var(--coral);background:rgba(251,113,133,.12);animation:pulse 1.2s infinite}
+.steptimer.over b,.steptimer.over .jump{color:var(--coral)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(251,113,133,.15)}}
+
+/* prompt card */
+.prompt{background:#070d1a;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.prompt .ph{display:flex;align-items:center;gap:10px;padding:9px 14px;background:#0d172b;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+.prompt .ph .tag{padding:2px 8px;border-radius:6px;background:rgba(45,212,191,.14);color:var(--teal);font-weight:700}
+.prompt .ph .copy{margin-left:auto;padding:4px 12px;border-radius:7px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
+.prompt .ph .copy:hover{color:var(--ink);border-color:var(--teal)}
+.prompt .ph .copy.done{color:var(--green);border-color:var(--green)}
+.prompt pre{padding:14px 16px;font-size:14.5px;line-height:1.55;color:#dbe7f7;white-space:pre-wrap;font-family:"Cascadia Code",Consolas,monospace}
+.prompt pre .k{color:var(--amber)}
+.chk{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.45);font-size:15.5px}
+.chk .h{width:30px;height:30px;border-radius:50%;background:var(--amber);color:#3a2600;display:grid;place-items:center;flex:none;font-size:15px}
+.aud{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.4);font-size:15.5px}
+.aud .h{font-size:22px}
+.look{padding:12px 16px;border-radius:12px;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.35);font-size:15px;line-height:1.5}
+.look b{color:var(--teal)}
+
+/* journey */
+.journey{display:flex;align-items:stretch;gap:10px;margin:10px 0 18px}
+.jstep{flex:1;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:14px 12px;text-align:center;position:relative;cursor:pointer;transition:all .25s}
+.jstep:hover{border-color:var(--blue)}
+.jstep.on{border-color:var(--teal);background:rgba(45,212,191,.1);transform:translateY(-4px)}
+.jstep .ic{font-size:28px}
+.jstep .nm{font-weight:800;font-size:15px;margin-top:6px}
+.jstep .mn{font-size:12.5px;color:var(--dim);margin-top:2px}
+.jstep .h{position:absolute;top:-10px;right:-6px;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#3a2600;display:grid;place-items:center;font-size:13px;box-shadow:0 0 0 3px var(--bg)}
+.jstep .a{position:absolute;top:-10px;left:-6px;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#06203f;display:grid;place-items:center;font-size:13px;box-shadow:0 0 0 3px var(--bg)}
+.jdetail{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:118px}
+.jdetail .card p{color:var(--muted);font-size:16px;line-height:1.5;margin-top:6px}
+.legend{display:flex;gap:22px;font-size:14px;color:var(--muted);margin-top:auto;align-items:center}
+.legend i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:12px;margin-right:6px;vertical-align:-5px}
+
+/* vibe calls */
+.calls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.call{border-radius:14px;background:var(--card);border:1px solid var(--line);padding:14px 16px;cursor:pointer;transition:all .25s;min-height:124px;display:flex;flex-direction:column}
+.call:hover{border-color:var(--blue)}
+.call .req{font-family:"Cascadia Code",Consolas,monospace;font-size:14px;color:var(--blue)}
+.call .res{margin-top:8px;font-family:"Cascadia Code",Consolas,monospace;font-size:14px;opacity:0;transition:opacity .3s}
+.call .why{margin-top:6px;font-size:14.5px;color:var(--muted);opacity:0;transition:opacity .3s .15s}
+.call .tap{margin-top:auto;font-size:12px;color:var(--dim)}
+.call.on .res,.call.on .why{opacity:1}
+.call.on .tap{display:none}
+.call.bad.on{border-color:rgba(251,113,133,.55);background:rgba(251,113,133,.06)}
+.status500{color:var(--coral);font-weight:800}
+.flagbad{color:var(--amber);font-weight:800}
+
+/* answer block */
+.answers{max-height:0;overflow:hidden;transition:max-height .4s}
+.answers.show{max-height:400px}
+.answers pre{font-size:12.5px !important;line-height:1.45 !important}
+
+/* AC chips */
+.acs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ac{padding:9px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;display:flex;gap:10px;align-items:center}
+.ac b{color:var(--teal);font-family:"Cascadia Code",Consolas,monospace;font-size:13px;flex:none}
+
+/* tasks */
+.ttable{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:14.5px}
+.ttable td{padding:8px 12px;background:var(--card)}
+.ttable td:first-child{border-radius:9px 0 0 9px;font-family:"Cascadia Code",Consolas,monospace;color:var(--teal);font-weight:700;width:46px}
+.ttable td:last-child{border-radius:0 9px 9px 0;text-align:right;width:110px}
+.ttable .live td{background:rgba(45,212,191,.1)}
+.ttable .tagl{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:6px}
+.tagl.l{background:var(--teal2);color:#04201c}
+.tagl.n{background:var(--card2);color:var(--dim)}
+
+/* build loop */
+.tests{background:#070d1a;border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-family:"Cascadia Code",Consolas,monospace;font-size:14px;line-height:1.7;height:300px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.tests .r{color:var(--coral)}.tests .g{color:var(--green)}.tests .c{color:var(--amber)}.tests .t{color:var(--violet)}.tests .d{color:var(--dim)}
+.pbar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#0d172b;margin-top:10px}
+.pbar div{transition:width .5s}
+
+/* poll */
+.poll{display:flex;gap:10px}
+.popt{flex:1;position:relative;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);overflow:hidden;font-size:20px;font-weight:800;text-align:center}
+.popt:hover{border-color:var(--blue)}
+.popt .bar{position:absolute;left:0;right:0;bottom:0;background:rgba(96,165,250,.2);height:0;transition:height .4s}
+.popt span{position:relative}
+.popt small{position:relative;display:block;font-size:12px;color:var(--dim);font-weight:600}
+.popt.ans{border-color:var(--green)}
+.popt.ans .bar{background:rgba(74,222,128,.25)}
+
+/* AC result table */
+.vt{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:14.5px}
+.vt th{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);text-align:left;padding:2px 12px}
+.vt td{padding:7px 12px;background:var(--card);transition:all .3s}
+.vt td:first-child{border-radius:9px 0 0 9px;font-family:"Cascadia Code",Consolas,monospace;color:var(--teal);font-weight:700;width:52px}
+.vt td:last-child{border-radius:0 9px 9px 0;text-align:center;width:90px}
+.vt tr.hid td{opacity:0}
+.vt tr.no td{background:rgba(251,113,133,.08)}
+.score{display:flex;align-items:center;gap:16px;margin-top:10px;opacity:0;transition:opacity .4s}
+.score.show{opacity:1}
+.score .big{font-size:44px;font-weight:900}
+
+/* wrap table */
+table.cmp{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:16.5px}
+table.cmp th{text-align:left;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:4px 16px}
+table.cmp td{padding:11px 16px;background:var(--card)}
+table.cmp td:first-child{border-radius:10px 0 0 10px;font-weight:700;color:var(--muted);width:26%}
+table.cmp td:last-child{border-radius:0 10px 10px 0}
+table.cmp .v{color:#fda4af}
+table.cmp .s{color:#99f6e4}
+table.cmp tr{opacity:0;transform:translateX(-10px);transition:all .4s}
+.slide.go table.cmp tr{opacity:1;transform:none}
+
+/* recap */
+.moments{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:8px 0 24px}
+.moments .card{padding:24px}
+.moments .n{font-size:40px}
+.moments h3{font-size:21px;margin:10px 0 8px;line-height:1.3}
+.moments p{color:var(--muted);font-size:15.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 0 TITLE -->
+<section class="slide">
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px">
+    <div><span class="pill">AI Week · Technical track</span> <span class="pill" style="background:rgba(45,212,191,.15);color:var(--teal)">Part 3 · Live demo</span></div>
+    <h1>From a user story<br>to <span class="grad">working, checked code</span></h1>
+    <p class="lead" style="max-width:640px">One healthcare feature, built live with an AI agent, the spec-driven way.</p>
+    <div class="card" style="max-width:720px;font-size:22px;font-weight:700;margin-top:8px">"As a doctor, I want <span style="color:var(--amber);text-decoration:underline wavy rgba(251,191,36,.6);text-underline-offset:6px">abnormal</span> lab results flagged so I can review them first."</div>
+  </div>
+  <div class="notes-src"><ul><li>Before this slide: <code>.\demo.ps1 vibe</code>, uvicorn running, /docs open, Copilot in Agent mode with cleared chats, VS Code zoom 150%.</li><li>Keep the cheat sheet (demo-kit/CHEATSHEET.md) next to you.</li></ul></div>
+</section>
+
+<!-- 1 JOURNEY -->
+<section class="slide">
+  <div class="kicker">The next 20 minutes</div>
+  <h2>Seven steps, four human checkpoints <span style="font-size:16px;color:var(--dim);font-weight:400">· click a step</span></h2>
+  <div class="journey" id="journey"></div>
+  <div class="jdetail">
+    <div class="card"><h3 id="jWhat"></h3><p id="jSee"></p></div>
+    <div class="card"><h3>Why it matters</h3><p id="jWhy"></p></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--amber);color:#3a2600">✋</i>You approve</span><span><i style="background:var(--blue);color:#06203f">💬</i>You predict</span><span style="margin-left:auto;color:var(--dim)">Tool: GitHub Copilot · Agent mode · repo <code>lab-flags</code></span></div>
+  <div class="notes-src"><ul><li>30 seconds. Just show the shape of the journey; don't explain every step.</li><li>Presenter rule: any step 1 minute over → jump to its fallback.</li></ul></div>
+</section>
+
+<!-- 2 STEP 0 VIBE -->
+<section class="slide" data-step="0" data-limit="180" data-jump=".\demo.ps1 0">
+  <div class="kicker"><span class="num">0</span>The vibe-coded version</div>
+  <h2>One prompt. 30 seconds. <span class="warn">Looks done.</span></h2>
+  <div class="row" style="flex:1;min-height:0">
+    <div class="col" style="flex:.8;display:flex;flex-direction:column;gap:12px">
+      <div class="prompt"><div class="ph"><span class="tag">VIBE</span>prepared earlier · branch <code>vibe</code></div><pre>Add flagging of abnormal lab results to this API.</pre></div>
+      <div class="look">No spec. No questions. No review.<br>Nobody ran the tests either: <b style="color:var(--coral)">1 existing test now fails.</b></div>
+      <div class="look" style="margin-top:auto">Next: switch to <code>main</code> and open <b>AGENTS.md</b>: the project rules from Part 1.</div>
+    </div>
+    <div class="col">
+      <div style="font-size:13px;color:var(--dim);margin-bottom:8px">Click each call as you run it in <code>/docs</code></div>
+      <div class="calls">
+        <div class="call bad"><div class="req">GET /lab-results</div><div class="res"><span class="status500">500 Internal Server Error</span></div><div class="why">One sample with no value (R009) and the <b>whole list</b> is down.</div><div class="tap">click to reveal</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R003</div><div class="res">potassium 6.8 → <span class="flagbad">HIGH</span></div><div class="why">No "critical". Waits in the queue with mildly high results.</div><div class="tap">click to reveal</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R007</div><div class="res">glucose 180 <b>mg/dL</b> → <span class="flagbad">HIGH</span></div><div class="why">Compared with a <b>mmol/L</b> range. Right answer, wrong reason.</div><div class="tap">click to reveal</div></div>
+        <div class="call bad"><div class="req">GET /lab-results/R010</div><div class="res">child's haemoglobin → <span class="flagbad">LOW</span></div><div class="why">An <b>adult</b> range applied to an 8-year-old.</div><div class="tap">click to reveal</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Run each call in /docs, then click the matching card.</li><li>Say: "It took 30 seconds and it looked done. Let's do it properly."</li><li>Then <code>.\demo.ps1 0</code> and show AGENTS.md for 30 seconds: the non-negotiables, especially "never modify an original lab value" and "don't invent clinical values, ask".</li></ul></div>
+</section>
+
+<!-- 3 STEP 1 CLARIFY -->
+<section class="slide" data-step="1" data-limit="180" data-jump=".\demo.ps1 1">
+  <div class="kicker"><span class="num">1</span>Clarify</div>
+  <h2>Make the agent <span class="grad">ask</span> before it builds</h2>
+  <div class="aud"><span class="h">💬</span><div><b>Your turn (20 seconds):</b> in the chat, what should the agent ask us before building this?</div></div>
+  <div class="prompt" style="margin-top:12px"><div class="ph"><span class="tag">PROMPT 1</span>Copilot · Agent mode<button class="copy" data-copy="p1">Copy</button></div><pre id="p1">Read AGENTS.md and the code in app/. We need this feature:
+"As a doctor, I want abnormal lab results flagged so I can review them first."
+<span class="k">Don't write any code or files yet.</span> List all the questions you need answered
+before writing a spec, numbered, most important first, at most 8.</pre></div>
+  <div style="display:flex;align-items:center;gap:12px;margin-top:12px">
+    <button class="btn" id="ansBtn">Show my answer block ▾</button>
+    <span style="color:var(--dim);font-size:14px">Paste it in one go, then compare its questions with the chat's predictions</span>
+  </div>
+  <div class="answers" id="answers"><div class="prompt" style="margin-top:10px"><div class="ph"><span class="tag">ANSWERS</span>paste as one message<button class="copy" data-copy="ansText">Copy</button></div><pre id="ansText">1. Abnormal = outside the low/high range → LOW or HIGH. Inside → NORMAL. On a limit = inside.
+2. Critical = beyond critical_low / critical_high in reference_ranges.json → CRITICAL_LOW / CRITICAL_HIGH.
+3. Missing value → NO_VALUE. Never NORMAL.
+4. Unit differs from the range's unit → UNIT_MISMATCH. Don't convert.
+5. Under 18 on the collection date → NO_REFERENCE_RANGE. Paediatric ranges out of scope.
+6. Check order: no value → under 18 → unit mismatch → critical → low/high.
+7. Don't change stored results. Return flag and flag_reason alongside.
+8. Review list: GET /lab-results/flagged, critical first, newest first within each group.
+9. Out of scope: notifications, acknowledging flags, unit conversion, editing ranges.</pre></div></div>
+  <div class="notes-src"><ul><li>If it missed something (units, children, boundaries): "It missed one. That's exactly why a human reviews."</li><li>Fallback: <code>.\demo.ps1 1</code> (spec already written).</li></ul></div>
+</section>
+
+<!-- 4 STEP 2 SPEC -->
+<section class="slide" data-step="2" data-limit="180" data-jump=".\demo.ps1 1">
+  <div class="kicker"><span class="num">2</span>Spec</div>
+  <h2>Turn the answers into a <span class="grad">checkable contract</span></h2>
+  <div class="row" style="flex:1;min-height:0">
+    <div class="col" style="display:flex;flex-direction:column;gap:12px">
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 2</span>Copilot · Agent mode<button class="copy" data-copy="p2">Copy</button></div><pre id="p2">Write the spec to specs/lab-result-flags/spec.md
+using specs/TEMPLATE.md and my answers.
+Number the acceptance criteria AC1, AC2… as
+Given/When/Then. Put anything we did not decide
+under "Open questions". <span class="k">Don't write code.</span></pre></div>
+      <div class="chk"><span class="h">✋</span><div><b>Checkpoint:</b> read it, <b>edit one line yourself</b>, then say "Approved". The spec is yours now, not the AI's.</div></div>
+    </div>
+    <div class="col">
+      <div style="font-size:13px;color:var(--dim);margin-bottom:8px">What a good spec contains <code>specs/lab-result-flags/spec.md</code></div>
+      <div class="acs">
+        <div class="ac"><b>AC1</b>Normal → NORMAL</div>
+        <div class="ac"><b>AC2</b>Low / high (limits inclusive)</div>
+        <div class="ac"><b>AC3</b>Critical → CRITICAL_LOW / HIGH</div>
+        <div class="ac"><b>AC4</b>Missing value → NO_VALUE</div>
+        <div class="ac"><b>AC5</b>Other unit → UNIT_MISMATCH</div>
+        <div class="ac"><b>AC6</b>Under 18 → NO_REFERENCE_RANGE</div>
+        <div class="ac"><b>AC7</b>Original value never changed</div>
+        <div class="ac"><b>AC8</b>Review list, critical first</div>
+      </div>
+      <div class="look" style="margin-top:12px"><b>Plus:</b> goal · out of scope · rules · constraints · <b>open questions</b> · test plan</div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Scroll through the generated spec. Edit one line live (for example tighten a criterion's wording).</li><li>Fallback: <code>.\demo.ps1 1</code>.</li></ul></div>
+</section>
+
+<!-- 5 STEP 3 PLAN -->
+<section class="slide" data-step="3" data-limit="180" data-jump=".\demo.ps1 2">
+  <div class="kicker"><span class="num">3</span>Plan + tasks</div>
+  <h2>Decide <span class="grad">how</span>, before any code</h2>
+  <div class="row" style="flex:1;min-height:0">
+    <div class="col" style="display:flex;flex-direction:column;gap:12px">
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 3</span>Copilot · Agent mode<button class="copy" data-copy="p3">Copy</button></div><pre id="p3">Read the approved spec and the code. Write
+specs/lab-result-flags/plan.md (files to change,
+approach, risks) and specs/lab-result-flags/tasks.md
+(small numbered tasks; for each task list the ACs
+it covers and the test it needs). Follow AGENTS.md.
+<span class="k">Don't write code yet.</span></pre></div>
+      <div class="look">👀 <b>Look for:</b> "compute the flag and return it <b>alongside</b> the result, because AGENTS.md says never modify an original lab value". The constitution is steering the agent.</div>
+      <div class="chk"><span class="h">✋</span><div><b>Checkpoint:</b> "Approved. Build <b>T1 and T2 only</b>."</div></div>
+    </div>
+    <div class="col">
+      <div style="font-size:13px;color:var(--dim);margin-bottom:4px"><code>tasks.md</code></div>
+      <table class="ttable">
+        <tr class="live"><td>T1</td><td>NORMAL / LOW / HIGH, returned alongside · AC1 AC2 AC7</td><td><span class="tagl l">LIVE</span></td></tr>
+        <tr class="live"><td>T2</td><td>CRITICAL_LOW / CRITICAL_HIGH · AC3</td><td><span class="tagl l">LIVE</span></td></tr>
+        <tr><td>T3</td><td>Missing value → NO_VALUE · AC4</td><td><span class="tagl n">LATER</span></td></tr>
+        <tr><td>T4</td><td>Unit mismatch · AC5</td><td><span class="tagl n">LATER</span></td></tr>
+        <tr><td>T5</td><td>Under 18 → NO_REFERENCE_RANGE · AC6</td><td><span class="tagl n">LATER</span></td></tr>
+        <tr><td>T6</td><td>GET /lab-results/flagged · AC8</td><td><span class="tagl n">LATER</span></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Point at the approach section of plan.md, and at the AC column in tasks.md.</li><li>Fallback: <code>.\demo.ps1 2</code>.</li></ul></div>
+</section>
+
+<!-- 6 STEP 4 BUILD -->
+<section class="slide" data-step="4" data-limit="240" data-jump=".\demo.ps1 3" data-onenter="build">
+  <div class="kicker"><span class="num">4</span>Build, tests first</div>
+  <h2>Watch the agent loop: <span style="color:var(--coral)">red</span> → <span style="color:var(--green)">green</span></h2>
+  <div class="row" style="flex:1;min-height:0">
+    <div class="col" style="flex:.9;display:flex;flex-direction:column;gap:12px">
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 4</span>Copilot · Agent mode<button class="copy" data-copy="p4">Copy</button></div><pre id="p4">Implement tasks T1 and T2 only. For each task:
+first write the failing test and run pytest to
+show it fails, then implement it, then run pytest
+again. <span class="k">Stop after T2</span> and tell me which
+acceptance criteria are now covered.</pre></div>
+      <div class="chk"><span class="h">✋</span><div>Each time it asks to run <code>pytest</code>: <b>read the command aloud, then Allow.</b></div></div>
+    </div>
+    <div class="col" style="display:flex;flex-direction:column">
+      <div class="tests" id="tests"></div>
+      <div class="pbar"><div id="pbRed" style="width:0;background:var(--coral)"></div><div id="pbGreen" style="width:0;background:var(--green)"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--dim)"><span>What the loop looks like (illustration)</span><button class="btn ghost" id="buildReplay" style="padding:5px 12px;font-size:12px">↻ Replay</button></div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Narrate: think → edit → run → red → edit → run → green. Same loop as the Part 1 slide, now real.</li><li>If it tries to go beyond T2: press Stop in the chat, then <code>.\demo.ps1 3</code>.</li></ul></div>
+</section>
+
+<!-- 7 STEP 5 VALIDATE -->
+<section class="slide" data-step="5" data-limit="180" data-jump=".\demo.ps1 4">
+  <div class="kicker"><span class="num">5</span>Validate</div>
+  <h2 style="margin-bottom:12px">All tests are green. <span class="grad">Are we done?</span></h2>
+  <div class="row" style="flex:1;min-height:0">
+    <div class="col" style="flex:.85;display:flex;flex-direction:column;gap:10px">
+      <div class="aud"><span class="h">📊</span><div><b>Poll:</b> how many of the 8 acceptance criteria are met? <span style="color:var(--dim);font-size:13px">(click to tally)</span></div></div>
+      <div class="poll" id="poll"><button class="popt"><div class="bar"></div><span>8</span><small>0 votes</small></button><button class="popt"><div class="bar"></div><span>6</span><small>0 votes</small></button><button class="popt" data-ans="1"><div class="bar"></div><span>4</span><small>0 votes</small></button><button class="popt"><div class="bar"></div><span>2</span><small>0 votes</small></button></div>
+      <div class="prompt"><div class="ph"><span class="tag">PROMPT 5</span>Copilot · Agent mode<button class="copy" data-copy="p5">Copy</button></div><pre id="p5" style="font-size:13.5px">Check the current code against
+specs/lab-result-flags/spec.md, one acceptance
+criterion at a time. For each AC: is it
+implemented? Which test covers it? Answer as a
+table. <span class="k">Don't change any code.</span></pre></div>
+    </div>
+    <div class="col" style="display:flex;flex-direction:column">
+      <table class="vt" id="vt">
+        <tr><th>AC</th><th>Criterion</th><th>Met?</th></tr>
+        <tr class="hid"><td>AC1</td><td>Normal</td><td>✅</td></tr>
+        <tr class="hid"><td>AC2</td><td>Low / high</td><td>✅</td></tr>
+        <tr class="hid"><td>AC3</td><td>Critical</td><td>✅</td></tr>
+        <tr class="hid no"><td>AC4</td><td>Missing value</td><td>❌</td></tr>
+        <tr class="hid no"><td>AC5</td><td>Unit mismatch: <b style="color:var(--coral)">R007 glucose 180 mg/dL flagged CRITICAL_HIGH</b></td><td>❌</td></tr>
+        <tr class="hid no"><td>AC6</td><td>Children: adult range on an 8-year-old</td><td>❌</td></tr>
+        <tr class="hid"><td>AC7</td><td>Original value unchanged</td><td>✅</td></tr>
+        <tr class="hid no"><td>AC8</td><td>Review list endpoint</td><td>❌</td></tr>
+      </table>
+      <div class="score" id="vScore"><div class="big"><span style="color:var(--green)">17 ✓</span> tests · <span style="color:var(--amber)">4 / 8</span> criteria</div></div>
+      <div style="display:flex;gap:8px;margin-top:auto"><button class="btn" id="vNext">Reveal next ➜</button><button class="btn ghost" id="vReset">Reset</button></div>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Run the poll first, then paste Prompt 5. Reveal the rows as the agent reports them.</li><li>Point at R007: a <b>false critical alarm</b> while every test is green.</li><li>Say: "If we'd stopped at green, we'd ship this. The spec is what tells us we're not done."</li><li>✋ "I decide what ships. Not today: T3–T6 are next."</li><li>Fallback: <code>.\demo.ps1 4</code> (validation.md already written).</li></ul></div>
+</section>
+
+<!-- 8 STEP 6 WRAP -->
+<section class="slide" data-step="6" data-limit="60" data-jump=".\demo.ps1 solution" data-onenter="go">
+  <div class="kicker"><span class="num">6</span>Wrap</div>
+  <h2>Same story, two ways</h2>
+  <table class="cmp">
+    <tr style="opacity:1;transform:none"><th></th><th>🎲 Vibe branch (30 seconds)</th><th>📝 Spec-driven (all 6 tasks done)</th></tr>
+    <tr><td>Missing value</td><td class="v">💥 500 error, whole list down</td><td class="s"><code>NO_VALUE</code>: "sample haemolysed"</td></tr>
+    <tr><td>Potassium 6.8</td><td class="v"><code>HIGH</code></td><td class="s"><code>CRITICAL_HIGH</code>, top of the review list</td></tr>
+    <tr><td>Glucose in mg/dL</td><td class="v"><code>HIGH</code> by accident</td><td class="s"><code>UNIT_MISMATCH</code>, for manual review</td></tr>
+    <tr><td>8-year-old patient</td><td class="v">Adult range applied</td><td class="s"><code>NO_REFERENCE_RANGE</code></td></tr>
+    <tr><td>Tests</td><td class="v">1 existing test broken</td><td class="s">21 passing, one per criterion</td></tr>
+    <tr><td>Why is it like this?</td><td class="v">Nobody knows</td><td class="s">It's in <code>spec.md</code></td></tr>
+  </table>
+  <div class="notes-src"><ul><li><code>.\demo.ps1 solution</code> and open <code>GET /lab-results/flagged</code> to show the finished review list.</li><li>The remaining tasks are also the practice task, so don't dwell on the solution code.</li></ul></div>
+</section>
+
+<!-- 9 RECAP -->
+<section class="slide">
+  <div class="kicker">What you just saw</div>
+  <h2>Three moments to remember</h2>
+  <div class="moments">
+    <div class="card"><div class="n">❓</div><h3>The agent asked instead of guessing</h3><p>Clarify surfaced the hidden decisions: critical values, units, missing values, children.</p></div>
+    <div class="card"><div class="n">🏛️</div><h3>Project rules steered the plan</h3><p>AGENTS.md said "never modify an original value", and the plan followed it without being told again.</p></div>
+    <div class="card"><div class="n">🔍</div><h3>Green tests ≠ done</h3><p>17 tests passed, yet only 4 of 8 criteria were met, including a false critical alarm. The spec caught it.</p></div>
+  </div>
+  <div class="look" style="font-size:17px">🧑‍💻 <b>You owned every checkpoint:</b> approved the spec, approved the plan, allowed each command, and decided what ships.</div>
+  <div class="notes-src"><ul><li>Bridge to Part 4: "The agent used tools: it read files and ran pytest. Let's talk about tools, MCP and keeping this safe."</li></ul></div>
+</section>
+
+<div class="steptimer" id="stepTimer" style="display:none"><span>Step</span><b id="stTime">0:00</b><span class="jump" id="stJump"></span></div>
+<div id="footer">
+  <div id="dots"></div>
+  <div id="navbtns"><button id="prevBtn" aria-label="Previous">←</button><span id="counter"></span><button id="nextBtn" aria-label="Next">→</button><button id="notesBtn" title="Speaker notes (N)">🗒</button><button id="fsBtn" title="Fullscreen (F)">⛶</button></div>
+</div>
+<div id="progress"></div>
+</div></div>
+<div id="notes"><h4>Speaker notes</h4><div id="notesBody"></div></div>
+<div id="help"><kbd>←</kbd><kbd>→</kbd> navigate · <kbd>N</kbd> notes · <kbd>F</kbd> fullscreen · step timer starts when a step slide opens</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'),slides=$$('.slide');let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.98;stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+addEventListener('resize',fit);fit();
+const dots=$('#dots');slides.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);dots.appendChild(b);});
+const enter={};
+
+/* step timer */
+const st=$('#stepTimer');let stStart=0,stLimit=0,stTick=null;
+function stDraw(){const s=Math.floor((Date.now()-stStart)/1000);$('#stTime').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  st.classList.toggle('late',s>=stLimit-30&&s<stLimit+60);st.classList.toggle('over',s>=stLimit+60);}
+function stStartFor(sl){clearInterval(stTick);if(!sl.dataset.step){st.style.display='none';return;}
+  st.style.display='flex';st.className='steptimer';stStart=Date.now();stLimit=+sl.dataset.limit;
+  $('#stJump').textContent='→ '+sl.dataset.jump;st.firstElementChild.textContent=`Step ${sl.dataset.step} · ${Math.round(stLimit/60)} min`;stDraw();stTick=setInterval(stDraw,500);}
+
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>{s.classList.toggle('active',k===i);s.classList.toggle('prev',k<i);if(k!==i)s.classList.remove('go');});cur=i;
+  [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));
+  $('#counter').textContent=`${i+1} / ${slides.length}`;$('#progress').style.width=`${i/(slides.length-1)*100}%`;
+  const n=slides[i].querySelector('.notes-src');$('#notesBody').innerHTML=n?n.innerHTML:'';
+  const s=slides[i];setTimeout(()=>s.classList.add('go'),60);
+  const fx=s.dataset.onenter;if(fx&&enter[fx])enter[fx]();
+  stStartFor(s);history.replaceState(null,'','#'+(i+1));}
+$('#prevBtn').onclick=()=>go(cur-1);$('#nextBtn').onclick=()=>go(cur+1);
+$('#notesBtn').onclick=()=>$('#notes').classList.toggle('show');
+$('#fsBtn').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}
+  else if(e.key.toLowerCase()==='n')$('#notes').classList.toggle('show');
+  else if(e.key.toLowerCase()==='f')$('#fsBtn').click();});
+
+/* copy buttons */
+$$('.copy').forEach(b=>b.onclick=()=>{const t=$('#'+b.dataset.copy).innerText;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{}).finally(()=>{b.textContent='Copied ✓';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done');},1500);});});
+
+/* journey */
+const J=[
+ {ic:'🎲',nm:'Vibe version',mn:'3 min',what:'The vibe-coded version',see:'One prompt, 30 seconds. The API crashes on a missing value and flags a child with an adult range.',why:'Shows what "looks done" means without a spec.'},
+ {ic:'❓',nm:'Clarify',mn:'3 min',aud:1,what:'The agent asks first',see:'The agent lists its questions. We answer them in one go.',why:'The hidden decisions from Part 1 come out before any code exists.'},
+ {ic:'📝',nm:'Spec',mn:'3 min',h:1,what:'A one-page spec',see:'spec.md with 8 numbered acceptance criteria. I edit one line and approve it.',why:'The spec becomes the contract for everything that follows.'},
+ {ic:'🗺️',nm:'Plan + tasks',mn:'3 min',h:1,what:'How we\'ll build it',see:'plan.md and tasks.md. Each task maps to acceptance criteria.',why:'Wrong designs are cheap to fix here, before any code.'},
+ {ic:'🛠️',nm:'Build',mn:'4 min',h:1,what:'Tests first, two tasks',see:'The agent writes a failing test, runs it, implements, runs again: red → green.',why:'The agent loop from Part 1, for real, with you allowing each command.'},
+ {ic:'🔍',nm:'Validate',mn:'3 min',h:1,aud:1,what:'Check against the spec',see:'The agent checks each criterion. All tests green, but not all criteria met.',why:'Passing tests are not the same as meeting the spec.'},
+ {ic:'🏁',nm:'Wrap',mn:'1 min',what:'Side by side',see:'The vibe version vs the spec-driven version, on the same data.',why:'The difference in one table.'}
+];
+const jw=$('#journey');
+J.forEach((s,i)=>{const d=document.createElement('div');d.className='jstep';
+ d.innerHTML=`${s.h?'<span class="h">✋</span>':''}${s.aud?'<span class="a">💬</span>':''}<div class="ic">${s.ic}</div><div class="nm">${s.nm}</div><div class="mn">${s.mn}</div>`;
+ d.onclick=()=>jSet(i);jw.appendChild(d);});
+function jSet(i){[...jw.children].forEach((x,k)=>x.classList.toggle('on',k===i));const s=J[i];
+ $('#jWhat').textContent=`${i}. ${s.what}`;$('#jSee').textContent=s.see;$('#jWhy').textContent=s.why;
+ ['#jSee','#jWhy'].forEach(q=>{const e=$(q);e.classList.remove('fade-in');void e.offsetWidth;e.classList.add('fade-in');});}
+jSet(0);
+
+/* vibe calls */
+$$('.call').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+
+/* answers */
+$('#ansBtn').onclick=()=>{const a=$('#answers');a.classList.toggle('show');$('#ansBtn').textContent=a.classList.contains('show')?'Hide answer block ▴':'Show my answer block ▾';};
+
+/* build loop */
+let bT=[];
+enter.build=()=>{bT.forEach(clearTimeout);bT=[];const box=$('#tests');box.innerHTML='';$('#pbRed').style.width='0';$('#pbGreen').style.width='0';
+ const L=[
+  ['t','think  T1: flag NORMAL / LOW / HIGH',0],
+  ['d','write  tests/test_flagging.py  (+4 tests)',0],
+  ['c','✋ run  pytest',0],
+  ['r','FAILED  ModuleNotFoundError: app.flagging',[0,100]],
+  ['d','write  app/flagging.py · edit app/main.py',0],
+  ['c','✋ run  pytest',0],
+  ['g','16 passed',[0,100]],
+  ['t','think  T2: CRITICAL_LOW / CRITICAL_HIGH',0],
+  ['d','edit   tests/test_flagging.py  (+1 test)',0],
+  ['c','✋ run  pytest',0],
+  ['r','1 failed: test_critical_results · 16 passed',[6,94]],
+  ['d','edit   app/flagging.py  (critical thresholds)',0],
+  ['c','✋ run  pytest',0],
+  ['g','17 passed · T1 + T2 done · AC1 AC2 AC3 AC7 covered',[0,100]]
+ ];
+ L.forEach(([c,t,bar],i)=>bT.push(setTimeout(()=>{const d=document.createElement('div');d.className=c+' fade-in';d.textContent=t;box.appendChild(d);
+   while(box.children.length>11)box.firstChild.remove();
+   if(bar){$('#pbRed').style.width=bar[0]===0&&c==='r'?'100%':bar[0]+'%';$('#pbGreen').style.width=c==='r'&&bar[0]===0?'0':bar[1]+'%';}},500+i*850)));};
+$('#buildReplay').onclick=()=>enter.build();
+
+/* poll */
+const popts=$$('#poll .popt'),votes=popts.map(()=>0);
+function pollDraw(){const t=votes.reduce((a,b)=>a+b,0)||1;popts.forEach((p,i)=>{p.querySelector('.bar').style.height=(votes[i]/t*100)+'%';p.querySelector('small').textContent=votes[i]+(votes[i]===1?' vote':' votes');});}
+popts.forEach((p,i)=>p.onclick=()=>{votes[i]++;pollDraw();});
+
+/* validation reveal */
+const vrows=$$('#vt tr.hid');let vn=0;
+function vDraw(){vrows.forEach((r,i)=>r.classList.toggle('hid',i>=vn));$('#vScore').classList.toggle('show',vn>=vrows.length);
+  $('#vNext').textContent=vn<vrows.length?'Reveal next ➜':'All revealed ✓';
+  popts.forEach(p=>p.classList.toggle('ans',vn>=vrows.length&&p.dataset.ans==='1'));
+  vrows.forEach(r=>r.classList.remove('hid'));vrows.forEach((r,i)=>{if(i>=vn)r.classList.add('hid');});}
+$('#vNext').onclick=()=>{if(vn<vrows.length){vn++;vDraw();}};
+$('#vReset').onclick=()=>{vn=0;votes.fill(0);pollDraw();vDraw();};
+
+const h=parseInt(location.hash.slice(1));go(isNaN(h)?0:h-1);
+})();
+</script>
+<script src="deck-nav.js" data-part="3"></script>
+</body>
+</html>

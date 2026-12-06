@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec-driven and agentic engineering · Part 6 · Q&amp;A and close</title>
+<style>
+:root{
+  --bg:#0b1324; --card:#16233f; --card2:#1c2c4f; --line:#2a3b61;
+  --ink:#eef3fb; --muted:#9fb0cc; --dim:#6c7fa0;
+  --teal:#2dd4bf; --teal2:#14b8a6; --blue:#60a5fa; --amber:#fbbf24; --coral:#fb7185; --green:#4ade80; --violet:#a78bfa;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#060b16;color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+code,.mono{font-family:"Cascadia Code",Consolas,"SF Mono",monospace}
+#viewport{position:fixed;inset:0}
+#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform-origin:center center;
+  background:radial-gradient(1200px 600px at 85% -10%,#173058 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#0f3a44 0%,transparent 55%),var(--bg);
+  border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.slide{position:absolute;inset:0;padding:50px 72px 70px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(40px);transition:opacity .45s ease,transform .45s ease}
+.slide.active{opacity:1;pointer-events:auto;transform:none}
+.slide.prev{transform:translateX(-40px)}
+.kicker{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.kicker .num{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:rgba(45,212,191,.15);font-size:13px}
+h1{font-size:58px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:36px;line-height:1.1;font-weight:800;letter-spacing:-.01em;margin-bottom:16px}
+h3{font-size:18px;font-weight:700}
+p.lead{font-size:22px;color:var(--muted);line-height:1.45}
+.grad{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl{color:var(--teal);font-weight:700}
+.warn{color:var(--coral);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(96,165,250,.15);color:var(--blue)}
+.btn{padding:9px 16px;border-radius:10px;background:var(--teal2);color:#04201c;font-weight:700;font-size:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);border-color:var(--teal)}
+.row{display:flex;gap:22px}.col{flex:1;min-width:0}
+.fade-in{animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.hint{font-size:16px;color:var(--dim);font-weight:400}
+.look{margin-top:auto;padding:14px 18px;border-radius:12px;background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.3);font-size:17px;color:#d7e1f2}
+.look b{color:var(--teal)}
+
+/* chrome */
+#progress{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .4s}
+#footer{position:absolute;left:72px;right:24px;bottom:18px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim);z-index:5}
+#dots{display:flex;gap:7px}
+#dots button{width:9px;height:9px;border-radius:50%;background:var(--line);transition:all .2s}
+#dots button.on{background:var(--teal);width:24px;border-radius:6px}
+#navbtns{display:flex;gap:8px;align-items:center}
+#navbtns button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:16px}
+#navbtns button:hover{color:var(--ink);border-color:var(--teal)}
+#counter{min-width:52px;text-align:center}
+#notes{position:fixed;right:16px;bottom:16px;width:420px;max-height:45vh;overflow:auto;background:#0f1a30f2;border:1px solid var(--line);border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.55;color:#d7e1f2;display:none;z-index:50}
+#notes.show{display:block}
+#notes h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
+#notes ul{padding-left:18px}#notes li{margin-bottom:6px}
+#help{position:fixed;left:16px;bottom:16px;font-size:12px;color:var(--dim)}
+#help kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin:0 2px;color:var(--muted)}
+.notes-src{display:none}
+
+/* part timer chip */
+.ptimer{position:absolute;top:44px;right:60px;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted);transition:all .3s}
+.ptimer b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--ink);min-width:58px;text-align:right}
+.ptimer .jump{font-size:12px;color:var(--dim)}
+.ptimer.late{border-color:var(--amber);background:rgba(251,191,36,.08)}
+.ptimer.late b{color:var(--amber)}
+.ptimer.over{border-color:var(--coral);background:rgba(251,113,133,.12);animation:pulse 1.2s infinite}
+.ptimer.over b,.ptimer.over .jump{color:var(--coral)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(251,113,133,.15)}}
+
+
+/* 6.1 takeaways */
+.take{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:6px}
+.tk{padding:24px 22px 20px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;opacity:0;transform:translateY(14px);transition:all .5s}
+.slide.go .tk{opacity:1;transform:none}
+.tk .n{font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.1em}
+.tk .ic{font-size:40px;margin:10px 0 6px}
+.tk h3{font-size:23px;line-height:1.25;margin-bottom:8px}
+.tk p{font-size:15.5px;color:var(--muted);line-height:1.5}
+.tk .mon{margin-top:auto;padding-top:14px;font-size:14.5px;color:#d7e1f2;border-top:1px dashed var(--line);margin-top:16px}
+.tk .mon b{color:var(--amber)}
+
+/* 6.2 questions */
+.qa{display:grid;grid-template-columns:360px 1fr;gap:28px;flex:1;min-height:0}
+.qbig{display:flex;flex-direction:column;justify-content:center}
+.qbig .mark{font-size:150px;line-height:1;font-weight:900;background:linear-gradient(160deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.qbig h2{font-size:46px;margin:6px 0 10px}
+.qbig p{font-size:17px;color:var(--muted);line-height:1.5}
+.qlist{display:flex;flex-direction:column;gap:8px;align-self:center}
+.qi{text-align:left;padding:12px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);transition:border-color .2s}
+.qi:hover{border-color:var(--blue)}
+.qi .q{font-size:16.5px;font-weight:700;display:flex;align-items:center;gap:10px}
+.qi .q::after{content:'+';margin-left:auto;color:var(--dim);font-size:20px;font-weight:400}
+.qi.on{border-color:var(--teal)}
+.qi.on .q::after{content:'−';color:var(--teal)}
+.qi .a{display:none;margin-top:6px;font-size:15px;color:#cbd7ea;line-height:1.5}
+.qi.on .a{display:block;animation:fadeUp .3s ease both}
+
+/* 6.3 thank you */
+.ty{display:grid;grid-template-columns:1fr 470px;gap:30px;flex:1;min-height:0;align-items:center}
+.ty h1{font-size:64px}
+.ty .lead{margin-top:14px}
+.ask{margin-top:26px;padding:18px 20px;border-radius:14px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.45);font-size:19px;line-height:1.45}
+.ask b{color:var(--amber)}
+.res h3{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
+.res a{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;color:var(--ink);text-decoration:none;transition:border-color .2s}
+.res a:hover{border-color:var(--teal)}
+.res .ic{font-size:22px;flex:none}
+.res b{display:block;font-size:15px}
+.res small{color:var(--dim);font-size:12.5px}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 6.1 TAKEAWAYS -->
+<section class="slide" data-timed>
+  <div class="kicker">Before you go</div>
+  <h2>Three things to remember</h2>
+  <div class="take">
+    <div class="tk" style="transition-delay:.05s"><span class="n">01</span><div class="ic">🎲</div><h3>Vibe coding is fine for throwaway work</h3><p>Prototypes, spikes, scripts. Not production code that clinicians and patients rely on.</p><div class="mon"><b>On Monday:</b> notice when you're vibing on code that will ship.</div></div>
+    <div class="tk" style="transition-delay:.2s"><span class="n">02</span><div class="ic">📝</div><h3>Write it down before the AI guesses</h3><p>Let the agent ask first. One page, testable acceptance criteria, and an AGENTS.md for the rules.</p><div class="mon"><b>On Monday:</b> add an <code style="color:#99f6e4">AGENTS.md</code> to one of your repos.</div></div>
+    <div class="tk" style="transition-delay:.35s"><span class="n">03</span><div class="ic">🧑‍💻</div><h3>Agents do the loop; you own the outcome</h3><p>Approve the spec and plan, read every command, check against the spec. Green tests aren't done.</p><div class="mon"><b>On Monday:</b> end your next agent task with "check this against the spec".</div></div>
+  </div>
+  <div class="look" style="margin-top:auto;font-size:18px;text-align:center">The agent got faster. <b>The thinking is still ours.</b></div>
+  <div class="notes-src"><ul><li>45 seconds. One sentence per card, then the closing line.</li><li>If time is short, skip straight to questions.</li></ul></div>
+</section>
+
+<!-- 6.2 QUESTIONS -->
+<section class="slide" data-timed>
+  <div class="qa">
+    <div class="qbig"><div class="mark">?</div><h2>Questions</h2><p>Ask in the chat or unmute. The common ones are on the right, in case the room is quiet.</p></div>
+    <div class="qlist" id="qlist"></div>
+  </div>
+  <div class="notes-src"><ul><li>About 3 minutes. Take live questions first.</li><li>If nobody asks: "A question I often get is…" and open one of the cards.</li><li>Anything you can't answer: "Great question, I'll follow up in the channel."</li></ul></div>
+</section>
+
+<!-- 6.3 THANK YOU -->
+<section class="slide">
+  <div class="ty">
+    <div>
+      <div class="kicker">Thank you</div>
+      <h1>Now go <span class="grad">spec it</span>.</h1>
+      <p class="lead">The repo, the practice task and today's slides are in the AI Week channel.</p>
+      <div class="ask">💬 <b>One question in the chat before you leave:</b><br>what's the one thing you'll try on Monday?</div>
+    </div>
+    <div class="res">
+      <h3>Keep going</h3>
+      <a href="https://addyosmani.com/blog/good-spec/" target="_blank" rel="noopener"><span class="ic">📝</span><span><b>How to write a good spec for AI agents</b><small>Addy Osmani</small></span></a>
+      <a href="https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html" target="_blank" rel="noopener"><span class="ic">🧭</span><span><b>Understanding spec-driven development tools</b><small>martinfowler.com</small></span></a>
+      <a href="https://github.com/github/spec-kit" target="_blank" rel="noopener"><span class="ic">🧰</span><span><b>GitHub Spec Kit</b><small>When you want a tool for the same flow</small></span></a>
+      <a href="https://agents.md/" target="_blank" rel="noopener"><span class="ic">🤖</span><span><b>AGENTS.md</b><small>The open format for agent instructions</small></span></a>
+      <a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/" target="_blank" rel="noopener"><span class="ic">☠️</span><span><b>The lethal trifecta for AI agents</b><small>Simon Willison</small></span></a>
+    </div>
+  </div>
+  <div class="notes-src"><ul><li>Leave this up while people drop answers in the chat. Read a few aloud.</li><li>Afterwards: post the repo link, PRACTICE.md, the deadline and the slides in the channel.</li></ul></div>
+</section>
+
+<div class="ptimer" id="pTimer" style="display:none"><span>Q&amp;A · 4 min</span><b id="ptTime">0:00</b><span class="jump" id="ptJump"></span></div>
+<div id="footer">
+  <div id="dots"></div>
+  <div id="navbtns"><button id="prevBtn" aria-label="Previous">←</button><span id="counter"></span><button id="nextBtn" aria-label="Next">→</button><button id="notesBtn" title="Speaker notes (N)">🗒</button><button id="fsBtn" title="Fullscreen (F)">⛶</button></div>
+</div>
+<div id="progress"></div>
+</div></div>
+<div id="notes"><h4>Speaker notes</h4><div id="notesBody"></div></div>
+<div id="help"><kbd>←</kbd><kbd>→</kbd> navigate · <kbd>N</kbd> notes · <kbd>F</kbd> fullscreen · <kbd>R</kbd> restart part timer</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'),slides=$$('.slide');let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.98;stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+addEventListener('resize',fit);fit();
+const dots=$('#dots');slides.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);dots.appendChild(b);});
+
+/* part timer: starts on the first timed slide and keeps running */
+const pt=$('#pTimer'),LIMIT=240;let ptStart=0,ptTick=null;
+function ptDraw(){const s=Math.floor((Date.now()-ptStart)/1000);$('#ptTime').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  pt.classList.toggle('late',s>=LIMIT-60&&s<LIMIT);pt.classList.toggle('over',s>=LIMIT);
+  $('#ptJump').textContent=s>=LIMIT-60?'→ go to thank you':'';}
+function ptStartNow(){ptStart=Date.now();clearInterval(ptTick);ptTick=setInterval(ptDraw,500);ptDraw();}
+
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>{s.classList.toggle('active',k===i);s.classList.toggle('prev',k<i);if(k!==i)s.classList.remove('go');});cur=i;
+  [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));
+  $('#counter').textContent=`${i+1} / ${slides.length}`;$('#progress').style.width=`${i/(slides.length-1)*100}%`;
+  const n=slides[i].querySelector('.notes-src');$('#notesBody').innerHTML=n?n.innerHTML:'';
+  const s=slides[i];setTimeout(()=>s.classList.add('go'),60);
+  const timed=s.hasAttribute('data-timed');pt.style.display=timed?'flex':'none';
+  if(timed&&!ptStart)ptStartNow();
+  history.replaceState(null,'','#'+(i+1));}
+$('#prevBtn').onclick=()=>go(cur-1);$('#nextBtn').onclick=()=>go(cur+1);
+$('#notesBtn').onclick=()=>$('#notes').classList.toggle('show');
+$('#fsBtn').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}
+  else if(e.key.toLowerCase()==='n')$('#notes').classList.toggle('show');
+  else if(e.key.toLowerCase()==='f')$('#fsBtn').click();
+  else if(e.key.toLowerCase()==='r')ptStartNow();});
+
+
+
+/* 6.2 questions */
+const QS=[
+ ['Isn\'t this just waterfall again?','No. One page, per feature, and it changes as you learn. If writing the spec takes longer than building the feature, it\'s too big.'],
+ ['Do I need Spec Kit or another tool?','No. Today was plain markdown and prompts. Tools add structure once the habit is there.'],
+ ['How long does a spec take?','10–20 minutes for a feature like today\'s, and most of it is answering the agent\'s questions.'],
+ ['Does this work on legacy code?','Yes. Start with an AGENTS.md that describes the codebase, and let the agent read the code during Clarify.'],
+ ['Copilot or Claude Code?','The method is the same. Both read instruction files, ask before running commands and support MCP. Use what\'s approved.'],
+ ['Won\'t the agent just write tests that pass?','That\'s why tests come from the acceptance criteria, and why we validate against the spec, not just "green".']
+];
+const ql=$('#qlist');
+QS.forEach(([q,a])=>{const b=document.createElement('button');b.className='qi';b.innerHTML=`<div class="q">${q}</div><div class="a">${a}</div>`;
+  b.onclick=()=>{const was=b.classList.contains('on');$$('.qi').forEach(x=>x.classList.remove('on'));if(!was)b.classList.add('on');};ql.appendChild(b);});
+
+const h=parseInt(location.hash.slice(1));go(isNaN(h)?0:h-1);
+})();
+</script>
+<script src="deck-nav.js" data-part="6"></script>
+</body>
+</html>
